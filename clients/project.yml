@@ -1,0 +1,94 @@
+name: Jarvis
+options:
+  bundleIdPrefix: local.jarvis
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+targets:
+  JarvisMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - shared
+      - macos/JarvisMac.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.jarvis.mac
+        CODE_SIGN_IDENTITY: "-"
+    info:
+      path: macos/JarvisMac-Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        NSMicrophoneUsageDescription: Jarvis listens for its wake word and sends speech to your local server.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  JarvisPhone:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - shared
+      - ios
+    dependencies:
+      - target: JarvisWatch
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.jarvis.iphone
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: ios/JarvisPhone-Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        NSMicrophoneUsageDescription: Jarvis listens for its wake word and sends speech to your local server.
+        NSLocalNetworkUsageDescription: Jarvis connects to your server through your private Tailscale network.
+        BGTaskSchedulerPermittedIdentifiers:
+          - local.jarvis.iphone.alarms
+        UIBackgroundModes:
+          - fetch
+        UILaunchScreen: {}
+  JarvisWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - shared/Types.swift
+      - shared/Audio.swift
+      - watchos/JarvisWatch.swift
+    dependencies:
+      - target: JarvisAsk
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.jarvis.iphone.watchkitapp
+        SKIP_INSTALL: true
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: watchos/JarvisWatch-Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: local.jarvis.iphone
+        NSMicrophoneUsageDescription: Jarvis relays audio to your iPhone for local transcription.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - jarvis
+  JarvisAsk:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - watchos/complication
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.jarvis.iphone.watchkitapp.ask
+        SKIP_INSTALL: true
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: watchos/complication/JarvisAsk-Info.plist
+      properties:
+        CFBundleDisplayName: Ask Jarvis
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
