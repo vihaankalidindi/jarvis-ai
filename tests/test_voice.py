@@ -9,7 +9,7 @@ SPOKEN = struct.pack(f"<{FRAME_SAMPLES}h", *([1500] * FRAME_SAMPLES))
 QUIET = bytes(FRAME_BYTES)
 
 
-class TestSpeech:
+class FakeSpeech:
     def __init__(self, transcript):
         self.transcript = transcript
         self.spoken = []
@@ -25,7 +25,7 @@ class TestSpeech:
         return b"test audio"
 
 
-class TestSocket:
+class FakeVoiceSocket:
     def __init__(self, frames):
         self.frames = iter(frames)
         self.events = []
@@ -51,8 +51,8 @@ class TestSocket:
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_relay_push_to_talk_sends_partial_and_final_transcripts(self):
-        speech = TestSpeech("What time is it?")
-        socket = TestSocket(["start", *([SPOKEN] * 26), "stop"])
+        speech = FakeSpeech("What time is it?")
+        socket = FakeVoiceSocket(["start", *([SPOKEN] * 26), "stop"])
 
         async def answer(prompt):
             self.assertEqual(prompt, "What time is it?")
@@ -64,25 +64,25 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(speech.spoken, ["Hello."])
 
     async def test_bare_wake_word_and_question(self):
-        speech = TestSpeech("Jarvis, what time is it?")
+        speech = FakeSpeech("Jarvis, what time is it?")
         turn = VoiceTurn(speech)
         results = [event async for event in turn.feed(SPOKEN * 6 + QUIET * 13)]
         self.assertEqual([event.type for event in results], ["wake", "transcript"])
         self.assertEqual(results[1].text, "what time is it?")
 
     async def test_unarmed_background_speech_does_not_invoke_chat(self):
-        turn = VoiceTurn(TestSpeech("Tell me the time"))
+        turn = VoiceTurn(FakeSpeech("Tell me the time"))
         self.assertEqual([event async for event in turn.feed(SPOKEN * 6 + QUIET * 13)], [])
 
     async def test_custom_wake_then_separate_question(self):
-        turn = VoiceTurn(TestSpeech("What time is it?"), lambda _: True)
+        turn = VoiceTurn(FakeSpeech("What time is it?"), lambda _: True)
         events = [event async for event in turn.feed(SPOKEN * 7 + QUIET * 13)]
         self.assertEqual([event.type for event in events], ["wake", "transcript"])
         self.assertEqual(events[1].text, "What time is it?")
 
     async def test_first_sentence_speaks_while_answer_is_streaming(self):
-        speech = TestSpeech("Jarvis, tell me something.")
-        socket = TestSocket([SPOKEN] * 6 + [QUIET] * 13)
+        speech = FakeSpeech("Jarvis, tell me something.")
+        socket = FakeVoiceSocket([SPOKEN] * 6 + [QUIET] * 13)
 
         async def answer(prompt):
             self.assertEqual(prompt, "tell me something.")

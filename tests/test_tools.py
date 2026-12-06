@@ -31,7 +31,7 @@ class ToolTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             self.toolbox.decide("mac", proposal["id"], True)
         self.assertEqual([item["title"] for item in self.store.alarms()], ["Call Alex"])
-        self.assertEqual([entry["status"] for entry in self.store.audit()], ["completed", "pending"])
+        self.assertEqual([entry["status"] for entry in self.store.audit()], ["completed", "approved", "pending"])
 
     def test_declined_reminder_does_not_run(self):
         due = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()

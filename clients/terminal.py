@@ -18,7 +18,7 @@ class ChatError(RuntimeError):
 
 def answer_fragments(
     client: httpx.Client, prompt: str, *, intent: str = "auto", allow_free_cloud: bool = False,
-    image: str | None = None,
+    image: str | None = None, project: str | None = None,
 ) -> Iterator[str]:
     payload = {"prompt": prompt}
     if intent != "auto":
@@ -27,6 +27,8 @@ def answer_fragments(
         payload["allow_free_cloud"] = True
     if image is not None:
         payload["image"] = image
+    if project is not None:
+        payload["project"] = project
     with client.stream("POST", "/v1/chat", json=payload) as response:
         if response.status_code == 422:
             raise ChatError("Enter a prompt of 1 to 8,000 characters.")
@@ -61,6 +63,8 @@ def main() -> int:
     commands.add_argument("--deny", metavar="ID")
     commands.add_argument("--audit", action="store_true", help="Show recent local tool activity.")
     commands.add_argument("--alarms", action="store_true", help="Show scheduled timers and reminders.")
+    parser.add_argument("--audit-before", type=int, metavar="ID", help="Show audit entries older than this ID.")
+    parser.add_argument("--project", metavar="NAME", help="Use saved memory from this project.")
     parser.add_argument("--intent", choices=("auto", "fast", "reasoning", "code", "vision"), default="auto")
     parser.add_argument("--image", type=Path, metavar="JPEG_OR_PNG", help="Attach a photo for the local vision model.")
     parser.add_argument(
@@ -68,6 +72,8 @@ def main() -> int:
         help="Approve sending this prompt to Google only if local generation fails and billing is disabled.",
     )
     args = parser.parse_args()
+    if args.audit_before is not None and (not args.audit or args.audit_before < 1):
+        parser.error("--audit-before requires --audit and a positive record ID.")
 
     printed_text = False
     try:
@@ -83,7 +89,8 @@ def main() -> int:
                 print(response.json()["result"])
                 return 0
             if args.audit or args.alarms:
-                response = client.get("/v1/audit" if args.audit else "/v1/alarms")
+                params = {"before": args.audit_before} if args.audit_before is not None else None
+                response = client.get("/v1/audit" if args.audit else "/v1/alarms", params=params)
                 response.raise_for_status()
                 print(json.dumps(response.json(), indent=2))
                 return 0
@@ -99,6 +106,7 @@ def main() -> int:
                 image = base64.b64encode(photo).decode("ascii")
             for fragment in answer_fragments(
                 client, prompt, intent=args.intent, allow_free_cloud=args.allow_free_cloud, image=image,
+                project=args.project,
             ):
                 print(fragment, end="", flush=True)
                 printed_text = True

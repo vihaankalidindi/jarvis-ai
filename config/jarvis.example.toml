@@ -1,0 +1,14 @@
+# Relative paths are resolved from the directory that starts Jarvis.
+port = 8765
+data_dir = "data"
+ollama_url = "http://127.0.0.1:11434"
+fast_model = "qwen3:8b"
+planning_model = "gpt-oss:20b"
+allow_free_cloud = false
+
+# Optional local alerts. Install the planning extra and enable the dashboard.
+# [briefing]
+# timezone = "America/Chicago"
+# daily_time = "07:30"
+# weekly_time = "17:00"
+# topics = ["cybersecurity", "risk", "regulation", "job market"]

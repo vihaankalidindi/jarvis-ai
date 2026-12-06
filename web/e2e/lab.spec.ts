@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+import { authenticatorCode } from "./auth";
+
+test("Lab ranks ideas, records pilot results, and cites approved research sources", async ({ page }, testInfo) => {
+  await page.goto("http://127.0.0.1:18770/");
+  await page.getByLabel("Authenticator code").fill(authenticatorCode());
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const workspace = page.getByRole("navigation", { name: "Workspace", exact: true });
+
+  await workspace.getByRole("button", { name: "Lab", exact: true }).click();
+  await page.getByRole("button", { name: "Use idea Risk checklist pilot" }).click();
+  const addProject = page.getByRole("region", { name: "New income project" });
+  await expect(addProject.getByLabel("Project name")).toHaveValue("Risk checklist pilot");
+  await addProject.getByLabel("Cash reserve").fill("600");
+  await addProject.getByLabel("Score this idea").check();
+  await addProject.getByLabel(/Career fit/).selectOption("5");
+  await addProject.getByRole("button", { name: "Save income project" }).click();
+  const project = page.getByRole("region", { name: "Risk checklist pilot", exact: true });
+  await expect(project).toContainText("Score 68/100");
+  await expect(project).toContainText("5.00 mo");
+  const experiment = page.getByRole("region", { name: "New experiment" });
+  await experiment.getByLabel("Experiment name").fill("Try one workshop");
+  await experiment.getByLabel("Hypothesis").fill("An owner wants a concise checklist.");
+  await experiment.getByLabel("Smallest useful test").fill("Show one owner the sample checklist.");
+  await experiment.getByLabel("Success metric").fill("One request for a follow-up.");
+  await experiment.getByRole("button", { name: "Add experiment" }).click();
+  const experiments = page.getByRole("region", { name: "Experiments", exact: true });
+  await experiments.getByText("Edit experiment and result", { exact: true }).click();
+  await experiments.getByLabel("Observed result").fill("The owner requested a shorter checklist.");
+  await experiments.getByLabel("Decision").selectOption("pivot");
+  await experiments.getByRole("button", { name: "Save experiment result" }).click();
+  await expect(experiments.getByText("pivot", { exact: true })).toBeVisible();
+
+  const projectTabs = page.getByRole("navigation", { name: "Income project" });
+  await projectTabs.getByRole("button", { name: "Ledger", exact: true }).click();
+  const ledger = page.getByRole("region", { name: "New ledger entry" });
+  await ledger.getByLabel("Entry name").fill("Pilot preparation");
+  await ledger.getByLabel("Entry type").selectOption("hours");
+  await ledger.getByLabel(/Amount/).fill("4");
+  await ledger.getByRole("button", { name: "Record entry" }).click();
+  await expect(project.getByText("$30.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Project ledger" })).toContainText("muse-lab-browser");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("income-desktop.png") });
+
+  await projectTabs.getByRole("button", { name: "Leads & outreach" }).click();
+  const lead = page.getByRole("region", { name: "New lead" });
+  await lead.getByLabel("Name", { exact: true }).fill("Sample owner");
+  await lead.getByLabel("Status").selectOption("qualified");
+  await lead.getByRole("button", { name: "Add lead" }).click();
+  const outreach = page.getByRole("region", { name: "Prepare outreach" });
+  await outreach.getByLabel("Draft for").selectOption({ label: "Sample owner" });
+  await outreach.getByRole("button", { name: "Save outreach draft" }).click();
+  await expect(page.getByRole("region", { name: "Saved outreach drafts" })).toContainText("Quick question about your priorities");
+
+  await workspace.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Open Intelligence" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const watch = page.getByRole("region", { name: "New watch", exact: true });
+  await watch.getByLabel("Watch term").fill("Cedar Workshop");
+  await watch.getByLabel("Watch type").selectOption("company");
+  await watch.getByRole("button", { name: "Add watch" }).click();
+  const trends = page.getByRole("region", { name: "Weekly watch trends" });
+  await trends.getByText("View dated sources").click();
+  await expect(trends.getByRole("link", { name: "Source" }).first()).toHaveAttribute("href", /example\.invalid/);
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  const research = page.getByRole("region", { name: "Research a subject" });
+  await research.getByLabel("Research subject").fill("Cedar Workshop");
+  await research.getByLabel("Add a local Ollama synthesis").check();
+  await research.getByRole("button", { name: "Build cited brief" }).click();
+  const dossier = page.getByRole("region", { name: "Cedar Workshop", exact: true });
+  await expect(dossier).toContainText("Local model interpretation");
+  await expect(dossier.getByRole("link", { name: "Evidence 1", exact: true })).toHaveAttribute("href", "#research-citation-1");
+  await expect(dossier).toContainText("Source-reported facts");
+  await expect(dossier).toContainText("Estimates");
+  await expect(dossier).toContainText("Opinions");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("intelligence-phone.png") });
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.getByRole("button", { name: "Prepare Muse request" }).click();
+  await page.getByRole("button", { name: "Review request in Sources" }).click();
+  await expect(page.getByText("Approval required", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Gather current public sources.*Cedar Workshop/)).toBeVisible();
+  await page.getByRole("button", { name: "Approve task" }).click();
+  await expect(page.getByText("queued", { exact: true })).toBeVisible();
+});

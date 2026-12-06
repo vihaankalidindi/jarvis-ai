@@ -44,7 +44,7 @@ class LocalAccess:
         self.tailnet = tailnet
         self.limit = requests_per_minute
         self.requests: defaultdict[str, deque[float]] = defaultdict(deque)
-        self.voice_sessions: set[str] = set()
+        self.socket_sessions: set[tuple[str, str]] = set()
 
     def owner(self, scope, headers: Headers) -> str | None:
         if not scope.get("client") or scope["client"][0] not in ("127.0.0.1", "::1"):
@@ -69,12 +69,20 @@ class LocalAccess:
             return
         headers = Headers(scope=scope)
         owner = self.owner(scope, headers)
+        socket_session = (owner, scope["path"])
         status = 403 if owner is None else 0
         if origin := headers.get("origin"):
             try:
-                expected = headers.get("x-forwarded-host", headers.get("host", "")).lower()
+                scheme = "http" if owner == "local" else "https"
+                default_port = 80 if owner == "local" else 443
+                host = headers.get("host", "") if owner == "local" else headers.get("x-forwarded-host", "")
+                expected = urlsplit(f"{scheme}://{host}")
                 parsed = urlsplit(origin)
-                if parsed.netloc.lower() != expected or parsed.scheme != ("http" if owner == "local" else "https"):
+                if (
+                    parsed.scheme != scheme or parsed.hostname != expected.hostname
+                    or (parsed.port or default_port) != (expected.port or default_port)
+                    or parsed.username is not None or parsed.path or parsed.query or parsed.fragment
+                ):
                     status = 403
             except ValueError:
                 status = 403
@@ -90,7 +98,7 @@ class LocalAccess:
             timestamps = self.requests[owner]
             while timestamps and timestamps[0] <= now - 60:
                 timestamps.popleft()
-            if len(timestamps) >= self.limit or (kind == "websocket" and owner in self.voice_sessions):
+            if len(timestamps) >= self.limit or (kind == "websocket" and socket_session in self.socket_sessions):
                 status = 429
             else:
                 timestamps.append(now)
@@ -119,8 +127,8 @@ class LocalAccess:
 
             await self.app(scope, bounded_receive, no_cache)
             return
-        self.voice_sessions.add(owner)
+        self.socket_sessions.add(socket_session)
         try:
             await self.app(scope, receive, send)
         finally:
-            self.voice_sessions.discard(owner)
+            self.socket_sessions.discard(socket_session)

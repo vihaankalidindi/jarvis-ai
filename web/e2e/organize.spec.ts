@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+import { authenticatorCode } from "./auth";
+
+test("Organizer shows brokered coursework and manages private relationships", async ({ page }) => {
+  await page.goto("http://127.0.0.1:18771/");
+  await page.getByLabel("Authenticator code").fill(authenticatorCode());
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Organize" }).click();
+  const coming = page.getByRole("region", { name: "Coming up" });
+  await expect(coming).toContainText("Risk class");
+  await expect(coming).toContainText("muse-organize-browser");
+  await expect(page.getByRole("region", { name: "Coursework" })).toContainText("Control review");
+  const focus = page.getByRole("region", { name: "Protected focus" });
+  await expect(focus).toContainText("Risk 101");
+  await focus.getByRole("button", { name: "Review calendar addition" }).first().click();
+  await expect(page.getByText("Review action")).toBeVisible();
+  await page.getByRole("button", { name: "Decline" }).click();
+  await expect(page.getByRole("status").last()).toContainText(/declined|cancelled|denied/i);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("navigation", { name: "Organizer tools" }).getByRole("button", { name: "Relationships" }).click();
+  const add = page.getByRole("region", { name: "Add a contact" });
+  await add.getByLabel("Name").fill("Sample Mentor");
+  await add.getByLabel("How you met").fill("Campus career fair");
+  await add.getByRole("button", { name: "Save contact" }).click();
+  const people = page.getByRole("region", { name: "People" });
+  await people.getByRole("button", { name: "Sample Mentor" }).click();
+  await expect(people).toContainText("muse-organize-browser");
+  const follow = page.getByRole("region", { name: "Plan follow-up with Sample Mentor" });
+  await follow.getByLabel("Date").fill("2099-03-21");
+  await follow.getByRole("button", { name: "Save follow-up" }).click();
+  const list = page.getByRole("region", { name: "Follow-ups" });
+  await expect(list).toContainText("Sample Mentor");
+  await list.getByRole("button", { name: "Review reminder" }).click();
+  await expect(page.getByText("Review action")).toBeVisible();
+  await page.getByRole("button", { name: "Decline" }).click();
+  const draft = page.getByRole("region", { name: "Write a message draft" });
+  await draft.getByLabel("Subject").fill("A conversation");
+  await draft.getByLabel("Draft").fill("Could we discuss risk work?");
+  await draft.getByRole("button", { name: "Save private draft" }).click();
+  await expect(page.getByRole("region", { name: "Message drafts" })).toContainText("A conversation");
+  await list.getByRole("button", { name: "Mark done" }).click();
+  await expect(list).toContainText("Done");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

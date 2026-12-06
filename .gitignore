@@ -3,6 +3,15 @@ __pycache__/
 *.py[cod]
 data/
 .env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/config/jarvis.local.toml
+/PROMPT.md
+/web/node_modules/
+/web/dist/
+/web/test-results/
+/web/playwright-report/
 clients/Jarvis.xcodeproj/
 clients/macos/JarvisMac-Info.plist
 clients/ios/JarvisPhone-Info.plist

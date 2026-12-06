@@ -1,10 +1,15 @@
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
 from .router import FAST_MODEL
+
+type Message = dict[str, Any]
+
 
 class OllamaError(RuntimeError):
     """An Ollama failure safe to display to the client."""
@@ -13,21 +18,66 @@ class OllamaError(RuntimeError):
 @dataclass(frozen=True)
 class ToolCall:
     name: str
-    arguments: dict
+    arguments: dict[str, Any]
+
+    def message(self) -> Message:
+        return {"function": {"name": self.name, "arguments": self.arguments}}
 
 
-async def stream_answer(
-    client: httpx.AsyncClient, prompt: str, *, model: str = FAST_MODEL, image: str | None = None,
-    tools: list[dict] | None = None, context: list[dict] | None = None,
-) -> AsyncIterator[str | ToolCall]:
-    message = {"role": "user", "content": prompt}
+@dataclass(frozen=True)
+class AssistantChunk:
+    content: str
+    thinking: str
+    calls: tuple[ToolCall, ...]
+
+
+def user_message(prompt: str, image: str | None = None) -> Message:
+    message: Message = {"role": "user", "content": prompt}
     if image is not None:
         message["images"] = [image]
-    payload = {
+    return message
+
+
+def parse_chunk(message: object, *, tool_enabled: bool) -> AssistantChunk:
+    if not isinstance(message, dict):
+        raise OllamaError("Ollama returned an invalid chat message.")
+    content = message.get("content", "")
+    thinking = message.get("thinking") or ""
+    if not isinstance(content, str) or not isinstance(thinking, str):
+        raise OllamaError("Ollama returned an invalid chat message.")
+    calls = []
+    raw_calls = message.get("tool_calls") if tool_enabled else None
+    if raw_calls is not None:
+        if not isinstance(raw_calls, list):
+            raise OllamaError("Ollama returned invalid tool calls.")
+        for call in raw_calls:
+            function = call.get("function") if isinstance(call, dict) else None
+            if not isinstance(function, dict):
+                raise OllamaError("Ollama returned an invalid tool call.")
+            name = function.get("name")
+            arguments = function.get("arguments")
+            if not isinstance(name, str) or not 1 <= len(name) <= 64 or not isinstance(arguments, dict):
+                raise OllamaError("Ollama returned an invalid tool call.")
+            calls.append(ToolCall(name, arguments))
+    return AssistantChunk(content, thinking, tuple(calls))
+
+
+async def stream_chat(
+    client: httpx.AsyncClient,
+    messages: list[Message],
+    *,
+    model: str,
+    tools: list[Message] | None = None,
+    max_tokens: int | None = None,
+) -> AsyncGenerator[AssistantChunk, None]:
+    options: dict[str, int] = {"num_ctx": 4096}
+    if max_tokens is not None:
+        options["num_predict"] = max_tokens
+    payload: Message = {
         "model": model,
-        "messages": [*(context or []), message],
+        "messages": messages,
         "stream": True,
-        "options": {"num_ctx": 4096},
+        "options": options,
     }
     if model == FAST_MODEL:
         payload["think"] = False
@@ -48,23 +98,7 @@ async def stream_answer(
                 if "error" in event:
                     raise OllamaError("Ollama could not generate the answer. Check its server log.")
 
-                message = event.get("message", {})
-                if not isinstance(message, dict) or not isinstance(message.get("content", ""), str):
-                    raise OllamaError("Ollama returned an invalid chat message.")
-                if fragment := message.get("content"):
-                    yield fragment
-                if tools:
-                    calls = message.get("tool_calls") or []
-                    if not isinstance(calls, list):
-                        raise OllamaError("Ollama returned invalid tool calls.")
-                    for call in calls:
-                        if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
-                            raise OllamaError("Ollama returned an invalid tool call.")
-                        function = call.get("function", {})
-                        name = function.get("name")
-                        args = function.get("arguments")
-                        if isinstance(name, str) and isinstance(args, dict):
-                            yield ToolCall(name, args)
+                yield parse_chunk(event.get("message", {}), tool_enabled=bool(tools))
                 if event.get("done") is True:
                     return
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
@@ -77,3 +111,19 @@ async def stream_answer(
         raise OllamaError("Ollama returned an invalid chat event.") from exc
 
     raise OllamaError("Ollama closed the stream before completing the answer.")
+
+
+async def stream_answer(
+    client: httpx.AsyncClient,
+    prompt: str,
+    *,
+    model: str = FAST_MODEL,
+    image: str | None = None,
+    context: list[Message] | None = None,
+    max_tokens: int | None = None,
+) -> AsyncGenerator[str, None]:
+    messages = [*(context or []), user_message(prompt, image)]
+    async with aclosing(stream_chat(client, messages, model=model, max_tokens=max_tokens)) as chunks:
+        async for chunk in chunks:
+            if chunk.content:
+                yield chunk.content

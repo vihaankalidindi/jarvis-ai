@@ -8,6 +8,8 @@ from typing import Annotated
 
 from pydantic import StringConstraints
 
+from core.permissions import Permission
+
 from .tools import Args, Label, Tool, ToolError, Toolbox
 
 MESSAGE_SCRIPT = Path(__file__).resolve().parent.parent / "clients/macos/SendMessage.applescript"
@@ -66,22 +68,24 @@ class MacActions:
         if self.messages:
             toolbox.tools["message_send"] = Tool(
                 "Propose sending an iMessage from the Mac. Ask for a full phone number or email if missing.",
-                Message, self.message, self.message_preview,
+                Message, self.message, Permission.ACT, self.message_preview,
             )
         if self.apps:
             toolbox.tools["app_open"] = Tool(
                 f"Propose opening an approved Mac app by bundle ID. Available: {', '.join(sorted(self.apps))}.",
-                NamedAction, self.app, lambda args: self.preview(args.name, self.apps, "Open app"),
+                NamedAction, self.app, Permission.ACT, lambda args: self.preview(args.name, self.apps, "Open app"),
             )
         if self.shortcuts:
             toolbox.tools["shortcut_run"] = Tool(
                 f"Propose running an approved Mac Shortcut. Available: {', '.join(sorted(self.shortcuts))}.",
-                NamedAction, self.shortcut, lambda args: self.preview(args.name, self.shortcuts, "Run Shortcut"),
+                NamedAction, self.shortcut, Permission.ACT,
+                lambda args: self.preview(args.name, self.shortcuts, "Run Shortcut"),
             )
         if self.home:
             toolbox.tools["home_control"] = Tool(
                 f"Propose a HomeKit action using a Mac Shortcut. Available: {', '.join(sorted(self.home))}.",
-                NamedAction, self.home_control, lambda args: self.preview(args.name, self.home, "Run HomeKit Shortcut"),
+                NamedAction, self.home_control, Permission.ACT,
+                lambda args: self.preview(args.name, self.home, "Run HomeKit Shortcut"),
             )
 
     @staticmethod

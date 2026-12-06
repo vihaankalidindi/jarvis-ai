@@ -1,17 +1,19 @@
 import ipaddress
 import json
 import os
+import sqlite3
 import subprocess
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from time import time
 from typing import Annotated
 from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+
+from core.permissions import Permission, ToolResult
 
 from .storage import Store
 
@@ -64,8 +66,13 @@ class Tool:
     description: str
     args: type[Args]
     run: Callable[[Args], str]
+    permission: Permission
     confirm: Callable[[Args], str] | None = None
     visible: bool = True
+
+    def __post_init__(self) -> None:
+        if (self.permission == Permission.ACT) != (self.confirm is not None):
+            raise ValueError("ACT tools require a confirmation preview. Other tools run directly.")
 
 
 def apple_call(program: Path, operation: str, args: dict) -> str:
@@ -91,25 +98,43 @@ class Toolbox:
         self.apple = apple
         self.caldav_url = caldav_url
         self.tools = {
-            "calendar_list": Tool("Read scheduled calendar events in the requested time range.", CalendarRange, self.calendar_list),
-            "calendar_create": Tool("Propose a new calendar event.", CalendarEvent, self.calendar_create,
-                                    lambda a: f"Add {a.title!r} to your calendar from {a.start.isoformat()} to {a.end.isoformat()}"),
-            "reminder_create": Tool("Propose a reminder at an exact time.", Reminder, self.reminder,
-                                    lambda a: f"Create reminder {a.title!r} for {a.due.isoformat()}"),
-            "timer_start": Tool("Start a local timer for a number of seconds.", Timer, self.timer),
-            "notes_create": Tool("Save a note in the local notes database.", Note, self.note),
-            "notes_list": Tool("Read the most recent local notes.", Args, self.notes),
+            "calendar_list": Tool(
+                "Read calendar events in the requested time range.", CalendarRange, self.calendar_list,
+                Permission.READ,
+            ),
+            "calendar_create": Tool(
+                "Propose a new calendar event.", CalendarEvent, self.calendar_create, Permission.ACT,
+                lambda a: f"Add {a.title!r} to your calendar from {a.start.isoformat()} to {a.end.isoformat()}",
+            ),
+            "reminder_create": Tool(
+                "Propose a reminder at an exact time.", Reminder, self.reminder, Permission.ACT,
+                lambda a: f"Create reminder {a.title!r} for {a.due.isoformat()}",
+            ),
+            "timer_start": Tool(
+                "Propose a local timer for a number of seconds.", Timer, self.timer, Permission.ACT,
+                lambda a: f"Start {a.title!r} for {a.seconds} seconds",
+            ),
+            "notes_create": Tool(
+                "Save a requested draft or note in the local notes database.", Note, self.note,
+                Permission.DRAFT,
+            ),
+            "notes_list": Tool("Read the most recent local notes.", Args, self.notes, Permission.READ),
         }
         if apple is not None:
             self.tools["calendar_update"] = Tool(
                 "Propose changing an existing calendar event using its identifier.", CalendarChange,
-                self.calendar_update,
+                self.calendar_update, Permission.ACT,
                 lambda a: f"Change calendar event {a.event_id!r} to {a.title!r}, {a.start.isoformat()} to {a.end.isoformat()}",
             )
         if self.roots:
             self.tools.update({
-                "files_list": Tool("List a directory in an approved root. Root numbers start at zero.", FilePath, self.file_list),
-                "file_read": Tool("Read a UTF-8 file from an approved root.", FilePath, self.file_read),
+                "files_list": Tool(
+                    "List a directory in an approved root. Root numbers start at zero.", FilePath,
+                    self.file_list, Permission.READ,
+                ),
+                "file_read": Tool(
+                    "Read a UTF-8 file from an approved root.", FilePath, self.file_read, Permission.READ,
+                ),
             })
 
     @classmethod
@@ -123,28 +148,44 @@ class Toolbox:
 
     def definitions(self) -> list[dict]:
         return [{"type": "function", "function": {
-            "name": name, "description": tool.description, "parameters": tool.args.model_json_schema(),
+            "name": name, "description": f"{tool.permission}: {tool.description}",
+            "parameters": tool.args.model_json_schema(),
         }} for name, tool in self.tools.items() if tool.visible]
 
-    def invoke(self, owner: str, name: str, arguments: dict) -> dict:
+    def invoke(
+        self, owner: str, name: str, arguments: dict, *, seen_writes: set[str] | None = None,
+    ) -> ToolResult:
         tool = self.tools.get(name)
         if tool is None or not tool.visible:
-            self.store.record(owner, name, "rejected", "Unknown tool")
+            self.store.record(owner, "unknown", "rejected", "Unavailable tool requested")
             return {"text": "That tool is unavailable."}
         try:
             args = tool.args.model_validate(arguments)
-            if tool.confirm:
+            payload = args.model_dump(mode="json")
+            if seen_writes is not None and tool.permission != Permission.READ:
+                signature = json.dumps([name, payload], sort_keys=True)
+                if signature in seen_writes:
+                    self.store.record(owner, name, "rejected", "Duplicate request", tool.permission)
+                    return {"text": "This request was already handled in this turn."}
+                seen_writes.add(signature)
+            if tool.permission == Permission.ACT:
+                if tool.confirm is None:
+                    raise ToolError("This action has no confirmation preview.")
                 summary = tool.confirm(args)
-                approval = self.store.propose(owner, name, args.model_dump(mode="json"), summary)
+                approval = self.store.propose(owner, name, payload, summary)
                 return {"id": approval, "summary": summary}
+            self.store.record(owner, name, "started", "Accepted tool request", tool.permission)
             result = tool.run(args)
         except ValidationError:
-            self.store.record(owner, name, "rejected", "Invalid arguments")
+            self.store.record(owner, name, "rejected", "Invalid arguments", tool.permission)
             return {"text": "I need more specific information to use that tool."}
-        except (ToolError, OSError, ValueError) as exc:
-            self.store.record(owner, name, "failed", str(exc)[:500])
+        except ToolError as exc:
+            self.store.record(owner, name, "failed", "Tool reported a failure", tool.permission)
             return {"text": f"The tool failed. {exc}"}
-        self.store.record(owner, name, "completed", json.dumps(args.model_dump(mode="json"))[:1000])
+        except (OSError, ValueError, sqlite3.Error):
+            self.store.record(owner, name, "failed", "Tool could not finish", tool.permission)
+            return {"text": "The tool could not finish. Check the server setup."}
+        self.store.record(owner, name, "completed", "Returned a result", tool.permission)
         return {"text": result}
 
     def decide(self, owner: str, approval: str, approved: bool) -> str:
@@ -152,19 +193,21 @@ class Toolbox:
         if claim is None:
             raise ToolError("This approval is expired, already used, or belongs to another device.")
         name = claim["tool"]
-        audit_detail = "Reviewed memory change" if name == "memory_change" else claim["summary"]
         if not approved:
-            self.store.finish(approval, owner, name, "denied", audit_detail, answer="Action declined.")
+            self.store.finish(approval, owner, name, "denied", "Declined by owner", answer="Action declined.")
             return "Action declined."
         tool = self.tools.get(name)
         try:
-            if tool is None or tool.confirm is None:
+            if tool is None or tool.permission != Permission.ACT:
                 raise ToolError("The approved tool is no longer configured.")
             result = tool.run(tool.args.model_validate_json(claim["args"]))
-        except (ToolError, ValidationError, OSError, ValueError) as exc:
-            self.store.finish(approval, owner, name, "failed", str(exc)[:500])
+        except ToolError as exc:
+            self.store.finish(approval, owner, name, "failed", "Approved action reported a failure")
             raise ToolError(f"The approved action failed. {exc}") from exc
-        self.store.finish(approval, owner, name, "completed", audit_detail, answer=result)
+        except (ValidationError, OSError, ValueError, sqlite3.Error) as exc:
+            self.store.finish(approval, owner, name, "failed", "Approved action could not finish")
+            raise ToolError("The approved action could not finish. Check the server setup.") from exc
+        self.store.finish(approval, owner, name, "completed", "Approved action returned a result", answer=result)
         return result
 
     def _calendar(self, args: CalendarRange) -> None:

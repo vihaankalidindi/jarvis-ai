@@ -1,22 +1,24 @@
 # Jarvis
 
-**Alpha release · 0.1.1.** Text chat, local voice, automation approvals, and encrypted restore have passed development checks. Native Apple app builds and live device integrations are still being verified. See the [device and service checks](docs/device-checks.md).
+**ALPHA RELEASE · 0.2.0.** Jarvis now includes the full chief-of-staff source build, with browser voice, guided setup, private data workspaces, approval-gated actions, and encrypted backup and restore. Live Mac, iPhone, and Watch integrations still require device verification. [Full Mac setup](docs/FINAL_SETUP.md) · [Device checks](docs/device-checks.md)
 
 Jarvis is a local voice and text assistant. FastAPI owns the conversation history, model routing, memory, and approvals. Ollama runs on the same machine. The terminal and Apple clients stream replies, and the Apple Watch relays through the iPhone. See the [architecture and data flow](docs/architecture.md).
 
+The chief-of-staff alpha source build includes daily briefings, planning, career and skills, the private Muse Bridge, Money, Income Lab, Intelligence, and **Organize** for calendar and relationships. The dashboard now has voice and text modes plus a setup checklist. [Full Mac setup](docs/FINAL_SETUP.md) · [Organize](docs/ORGANIZE.md) · [Lab](docs/LAB.md) · [Money](docs/MONEY.md) · [Career](docs/CAREER.md) · [Skills and study](docs/SKILLS.md) · [Planning](docs/PLANNING.md) · [Dashboard](docs/DASHBOARD.md) · [Phase review](docs/PHASES.md)
+
 ## Mac setup installer
 
-Download `Jarvis-Setup-0.1.1.pkg` from [Jarvis 0.1.1 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.1.1).
+Download `Jarvis-Setup-0.2.0.pkg` from [Jarvis 0.2.0 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.2.0). The installer starts the local voice and text assistant. Use the [source setup](docs/FINAL_SETUP.md) for the full chief-of-staff dashboard.
 
-On an Apple silicon Mac running macOS 14 or later, open `Jarvis-Setup-0.1.1.pkg`, complete the installer, and open **Jarvis Setup** in Applications. Choose **Set Up & Start**. The setup app prepares local Python and speech dependencies, reuses an installed Ollama and its existing model cache when available, and downloads missing models. A fresh setup can download about 6 GB.
+On an Apple silicon Mac running macOS 14 or later, open `Jarvis-Setup-0.2.0.pkg`, complete the installer, and open **Jarvis Setup** in Applications. Choose **Set Up & Start**. The setup app prepares local Python and speech dependencies, reuses an installed Ollama and its existing model cache when available, and downloads missing models. A fresh setup can download about 6 GB.
 
 When the window says **Jarvis is ready**, choose **Test Text Reply** or **Start Listening**. Allow microphone access if macOS asks, then say “Jarvis, say hello” and pause. Use **Stop Jarvis** to stop the processes started by the setup app. **Open Logs** opens the files for the current run.
 
 The installer is unsigned. If macOS blocks its first launch, try opening the package and then go to **System Settings → Privacy & Security → Open Anyway**. Use the same macOS confirmation if prompted when opening the setup app. Jarvis stores its managed setup and local data in `~/Library/Application Support/Jarvis`. When the app is running, its status shows the local address to use in a native client.
 
-To rebuild an installer on a Mac from this source directory, run `python3.12 -m scripts.build_macos_pkg Jarvis-Setup-0.1.1.pkg`. It uses the built-in Apple packaging tools. The Linux build uses the free `macospkg` CLI. [macospkg releases](https://github.com/deploymenttheory/go-macos-pkg/releases)
+To rebuild an installer on a Mac from this source directory, run `python3.12 -m scripts.build_macos_pkg Jarvis-Setup-0.2.0.pkg`. It uses the built-in Apple packaging tools. The Linux build uses the free `macospkg` CLI. [macospkg releases](https://github.com/deploymenttheory/go-macos-pkg/releases)
 
-Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline is `0.1.0` and the payload extraction fix is `0.1.1`.
+Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline was `0.1.0`, its payload fix was `0.1.1`, and the chief-of-staff source build is `0.2.0`.
 
 ## Milestone 1 status
 
@@ -302,13 +304,14 @@ Choose `fact`, `preference`, or `summary` when saving a record. Edit and delete 
 
 ## Encrypted backup and restore
 
-Keep server settings in `data/config.json` alongside `jarvis.sqlite3`. Use an empty JSON object if you use the defaults. Put the private age key somewhere you control outside the backup destinations. Use the printed `age1…` public recipient in unattended jobs. All destination directories must exist before you run the job. Choose your mounted external drive and, if you want OneDrive synchronization, a folder in your local OneDrive mirror. Jarvis writes encrypted files to those local paths.
+Put the private age identity somewhere you control outside the backup destinations. Use the printed `age1…` public recipient in unattended jobs. All destination directories must exist before you run the job. Choose your mounted external drive and, if you want OneDrive synchronization, a folder in your local OneDrive mirror. Jarvis writes encrypted files to those local paths. The archive includes a consistent SQLite snapshot, an optional private TOML configuration, bridge policy, and the dashboard and bridge keys when configured. Keep the age identity secure; anyone with it can decrypt those server secrets.
 
 ```sh
 brew install age
 age-keygen -o "$HOME/jarvis-backup-key.txt"
 age-keygen -y "$HOME/jarvis-backup-key.txt"
-.venv/bin/python -m scripts.backup create --recipient AGE_PUBLIC_RECIPIENT \
+uv run --no-sync python -m scripts.backup create --data data --config config/jarvis.local.toml \
+  --recipient AGE_PUBLIC_RECIPIENT \
   --destination "/Volumes/Backup/Jarvis" --destination "$HOME/OneDrive/Jarvis"
 ```
 
@@ -316,7 +319,8 @@ On Windows install age with `winget install --exact --id FiloSottile.age`. On Ub
 
 ```sh
 mkdir -p "$HOME/Library/LaunchAgents"
-.venv/bin/python -m scripts.backup launchd --recipient AGE_PUBLIC_RECIPIENT \
+uv run --no-sync python -m scripts.backup launchd --data data --config config/jarvis.local.toml \
+  --recipient AGE_PUBLIC_RECIPIENT \
   --destination "/Volumes/Backup/Jarvis" --destination "$HOME/OneDrive/Jarvis" \
   --plist "$HOME/Library/LaunchAgents/local.jarvis.backup.plist"
 launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.jarvis.backup.plist"
@@ -340,9 +344,11 @@ On Linux use `crontab -e` to add a nightly command with the paths and recipient 
 Restore into a new directory with one command. Then set `JARVIS_DATA_DIR` to that directory when starting Jarvis. Point your clients at the same active server to share its conversation and memory.
 
 ```sh
-.venv/bin/python -m scripts.backup restore --archive /path/to/jarvis-backup.zip.age \
+uv run --no-sync python -m scripts.backup restore --archive /path/to/jarvis-backup.zip.age \
   --identity "$HOME/jarvis-backup-key.txt" --to data-restored
 ```
+
+The restore command imports the bridge and authenticator keys into the destination's macOS Keychain entries. Start Jarvis with `JARVIS_DATA_DIR` pointing to the restored directory and `JARVIS_CONFIG` pointing to its restored `jarvis.local.toml`, when included. Re-enroll or rotate Muse source tokens after restoring to a new Mac. [Full restore walkthrough](docs/FINAL_SETUP.md#phone-muse-and-backup)
 
 ## Messages, HomeKit, and Mac apps
 

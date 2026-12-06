@@ -6,7 +6,7 @@ import os
 import re
 import wave
 from array import array
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,7 +57,9 @@ class LocalSpeech:
             model = self.directory / "whisper"
             if not (model / "model.bin").is_file():
                 raise FileNotFoundError("Install the local Whisper model first.")
-            self._whisper = WhisperModel(str(model), device="cpu", compute_type="int8", local_files_only=True)
+            self._whisper = WhisperModel(
+                str(model), device="cpu", compute_type="int8", local_files_only=True
+            )
         samples = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768
         segments, _ = self._whisper.transcribe(samples, language="en", beam_size=1)
         return " ".join(segment.text.strip() for segment in segments).strip()
@@ -91,7 +93,8 @@ class LocalSpeech:
         from openwakeword.model import Model
 
         wake = Model(
-            wakeword_models=[str(model)], inference_framework="onnx",
+            wakeword_models=[str(model)],
+            inference_framework="onnx",
             melspec_model_path=str(self.directory / "melspectrogram.onnx"),
             embedding_model_path=str(self.directory / "embedding_model.onnx"),
         )
@@ -139,10 +142,10 @@ class VoiceTurn:
         text = (await self.speech.transcribe(audio)).strip()
         match = WAKE_WORD.match(text)
         if armed:
-            prompt = text[match.end():] if match else text
+            prompt = text[match.end() :] if match else text
             return [VoiceEvent("transcript", prompt)] if prompt else [VoiceEvent("listening")]
         if match:
-            prompt = text[match.end():]
+            prompt = text[match.end() :]
             if prompt:
                 return [VoiceEvent("wake"), VoiceEvent("transcript", prompt)]
             self.arm()
@@ -175,7 +178,7 @@ class VoiceTurn:
                     self.armed = True
                     yield VoiceEvent("wake")
                 if match:
-                    partial = partial[match.end():]
+                    partial = partial[match.end() :]
                 if self.armed and partial:
                     yield VoiceEvent("partial", partial)
 
@@ -188,8 +191,8 @@ class Sentences:
         self.text += text
         chunks = []
         while match := SENTENCE_END.search(self.text):
-            chunks.append(self.text[:match.end()].strip())
-            self.text = self.text[match.end():].lstrip()
+            chunks.append(self.text[: match.end()].strip())
+            self.text = self.text[match.end() :].lstrip()
         return chunks
 
 
@@ -199,12 +202,15 @@ async def run_voice(
     answer: Callable[[str], AsyncIterator[str]],
     *,
     voice_name: str = "lessac",
+    authorized: Callable[[], Awaitable[bool]] | None = None,
 ) -> None:
     await socket.accept()
     response_task: asyncio.Task | None = None
 
     async def speech_error() -> None:
-        await socket.send_json({"type": "error", "message": "Local speech failed. Check the installed voice models."})
+        await socket.send_json(
+            {"type": "error", "message": "Local speech failed. Check the installed voice models."}
+        )
         await socket.close(code=1011)
 
     try:
@@ -213,13 +219,22 @@ async def run_voice(
 
         async def speak(text: str) -> None:
             if text.strip():
-                wav = await speech.synthesize(text, voice_name) if isinstance(speech, LocalSpeech) else await speech.synthesize(text)
-                await socket.send_json({"type": "audio", "wav": base64.b64encode(wav).decode("ascii")})
+                wav = (
+                    await speech.synthesize(text, voice_name)
+                    if isinstance(speech, LocalSpeech)
+                    else await speech.synthesize(text)
+                )
+                await socket.send_json(
+                    {"type": "audio", "wav": base64.b64encode(wav).decode("ascii")}
+                )
 
         async def reply(prompt: str) -> None:
             buffer = Sentences()
             try:
                 async for line in answer(prompt):
+                    if authorized is not None and not await authorized():
+                        await socket.close(code=1008)
+                        return
                     response = json.loads(line)
                     if response["type"] == "done":
                         await speak(buffer.text)
@@ -246,6 +261,9 @@ async def run_voice(
         while True:
             message = await socket.receive()
             if message["type"] == "websocket.disconnect":
+                return
+            if authorized is not None and not await authorized():
+                await socket.close(code=1008)
                 return
             if response_task is not None:
                 if not response_task.done():

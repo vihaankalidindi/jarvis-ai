@@ -1,0 +1,23 @@
+{
+  "records": {
+    "calendar_event": {
+      "ttl_seconds": 900,
+      "grace_seconds": 1800,
+      "allow_direct": false,
+      "source_priority": ["manual", "muse", "file", "jarvis-pull"]
+    },
+    "price_quote": {
+      "ttl_seconds": 900,
+      "conflict_fraction": 0.05,
+      "allow_direct": false
+    }
+  },
+  "wants": [
+    {
+      "type": "job_posting",
+      "filters": { "keywords": ["internship"] },
+      "reason": "Find open roles matching the saved internship search.",
+      "priority": 75
+    }
+  ]
+}

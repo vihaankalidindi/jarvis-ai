@@ -6,6 +6,9 @@ from pathlib import Path
 from time import time
 from uuid import uuid4
 
+from core import audit
+from core.permissions import Permission
+
 
 class Store:
     def __init__(self, path: Path):
@@ -22,10 +25,6 @@ class Store:
                     id TEXT PRIMARY KEY, owner TEXT NOT NULL, tool TEXT NOT NULL, args TEXT NOT NULL,
                     summary TEXT NOT NULL, expires REAL NOT NULL, status TEXT NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS audit (
-                    id INTEGER PRIMARY KEY, at REAL NOT NULL, owner TEXT NOT NULL, tool TEXT NOT NULL,
-                    status TEXT NOT NULL, detail TEXT NOT NULL
-                );
                 CREATE TABLE IF NOT EXISTS notes (
                     id INTEGER PRIMARY KEY, at REAL NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL
                 );
@@ -36,6 +35,7 @@ class Store:
                     id INTEGER PRIMARY KEY, at REAL NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL
                 );
             """)
+            audit.initialize(db)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -47,12 +47,11 @@ class Store:
         finally:
             db.close()
 
-    def record(self, owner: str, tool: str, status: str, detail: str) -> None:
+    def record(
+        self, owner: str, tool: str, status: str, detail: str, permission: Permission | None = None,
+    ) -> None:
         with self.connect() as db:
-            db.execute(
-                "INSERT INTO audit (at,owner,tool,status,detail) VALUES (?,?,?,?,?)",
-                (time(), owner, tool, status, detail),
-            )
+            audit.append(db, owner, tool, status, detail, permission)
 
     def propose(self, owner: str, tool: str, args: dict, summary: str, *, audit_detail: str | None = None) -> str:
         approval = uuid4().hex
@@ -60,30 +59,30 @@ class Store:
             db.execute("INSERT INTO approvals VALUES (?,?,?,?,?,?,?)", (
                 approval, owner, tool, json.dumps(args), summary, time() + 300, "pending",
             ))
-            db.execute("INSERT INTO audit (at,owner,tool,status,detail) VALUES (?,?,?,?,?)", (
-                time(), owner, tool, "pending", f"{approval} {audit_detail or summary}",
-            ))
+            audit.append(db, owner, tool, "pending", f"{approval} {audit_detail or 'Awaiting review'}",
+                         Permission.ACT)
         return approval
 
     def claim(self, approval: str, owner: str, approved: bool) -> sqlite3.Row | None:
         with self.connect() as db:
-            return db.execute("""
+            entry = db.execute("""
                 UPDATE approvals SET status=? WHERE id=? AND owner=? AND expires>? AND status='pending'
                 RETURNING tool,args,summary
             """, ("running" if approved else "denied", approval, owner, time())).fetchone()
+            if entry is not None and approved:
+                audit.append(db, owner, entry["tool"], "approved", f"{approval} Accepted by owner", Permission.ACT)
+            return entry
 
     def finish(self, approval: str, owner: str, tool: str, status: str, detail: str, *, answer: str | None = None) -> None:
         with self.connect() as db:
             db.execute("UPDATE approvals SET status=?,args='{}',summary='' WHERE id=? AND owner=?", (status, approval, owner))
-            db.execute("INSERT INTO audit (at,owner,tool,status,detail) VALUES (?,?,?,?,?)", (
-                time(), owner, tool, status, f"{approval} {detail}",
-            ))
+            audit.append(db, owner, tool, status, f"{approval} {detail}", Permission.ACT)
             if answer:
                 db.execute("INSERT INTO messages (at,role,content) VALUES (?,?,?)", (time(), "assistant", answer))
 
-    def audit(self) -> list[dict]:
+    def audit(self, limit: int = 100, before: int | None = None) -> list[dict]:
         with self.connect() as db:
-            return [dict(row) for row in db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 100")]
+            return audit.recent(db, limit, before)
 
     def alarms(self) -> list[dict]:
         with self.connect() as db:

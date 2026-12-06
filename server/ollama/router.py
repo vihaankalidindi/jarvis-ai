@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 FAST_MODEL = "qwen3:8b"
+PLANNING_MODEL = "gpt-oss:20b"
 VISION_MODEL = "qwen2.5vl:7b"
 Intent = Literal["auto", "fast", "reasoning", "code", "vision"]
 Profile = Literal["mac", "desktop"]
@@ -13,7 +14,7 @@ CODE = re.compile(
     r"traceback|debug|function|compile|unit tests?)\b", re.IGNORECASE,
 )
 REASONING = re.compile(
-    r"\b(?:plan|reasoning|reason through|step by step|prove|trade-offs?|multi-step|"
+    r"\b(?:plan|draft|reasoning|reason through|step by step|prove|trade-offs?|multi-step|"
     r"compare .* options|evaluate .* alternatives)\b", re.IGNORECASE,
 )
 
@@ -28,7 +29,15 @@ def default_profile() -> Profile:
     return "mac" if sys.platform == "darwin" else "desktop"
 
 
-def routes(prompt: str, intent: Intent, profile: Profile, *, has_image: bool) -> tuple[Route, ...]:
+def routes(
+    prompt: str,
+    intent: Intent,
+    profile: Profile,
+    *,
+    has_image: bool,
+    fast_model: str = FAST_MODEL,
+    planning_model: str = PLANNING_MODEL,
+) -> tuple[Route, ...]:
     if has_image or intent == "vision":
         return (Route(VISION_MODEL),)
     if intent == "auto":
@@ -40,11 +49,13 @@ def routes(prompt: str, intent: Intent, profile: Profile, *, has_image: bool) ->
             intent = "fast"
     if intent == "code":
         model = "devstral:24b" if profile == "mac" else "qwen2.5-coder:7b"
-    elif intent == "reasoning" and profile == "mac":
-        model = "gpt-oss:20b"
     elif intent == "reasoning":
-        return (Route(FAST_MODEL, "Using the desktop's 8B model. Complex reasoning may be weaker."),)
+        if profile == "desktop" and planning_model == PLANNING_MODEL:
+            return (Route(fast_model, f"Using {fast_model} on the desktop. Complex reasoning may be weaker."),)
+        model = planning_model
     else:
-        return (Route(FAST_MODEL),)
+        return (Route(fast_model),)
 
-    return (Route(model), Route(FAST_MODEL, f"{model} is unavailable. Using the local 8B model."))
+    if model == fast_model:
+        return (Route(model),)
+    return (Route(model), Route(fast_model, f"{model} is unavailable. Using {fast_model} locally."))

@@ -31,7 +31,7 @@ def stage_app(payload: Path) -> tuple[str, str]:
         shutil.copyfile(SETUP / name, contents / "Resources" / name)
     for file in (ROOT / "README.md", *sorted(ROOT.glob("requirements*.txt"))):
         shutil.copyfile(file, sources / file.name)
-    for folder in ("server", "clients", "docs", "scripts"):
+    for folder in ("core", "server", "clients", "docs", "scripts"):
         for file in sorted((ROOT / folder).rglob("*")):
             relative = file.relative_to(ROOT)
             if not file.is_file() or file.suffix not in RUNTIME_FILES or file.is_relative_to(SETUP):
