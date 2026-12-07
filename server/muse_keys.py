@@ -89,6 +89,10 @@ def save_source_token(directory: Path, name: str, token: str) -> None:
         write_keychain(directory, "source-" + name, token)
 
 
+def read_source_token(directory: Path, name: str) -> str | None:
+    return None if development() else read_keychain(directory, "source-" + name)
+
+
 def remove_source_token(directory: Path, name: str) -> None:
     if not development():
         result = keychain(

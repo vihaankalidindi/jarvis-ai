@@ -101,6 +101,26 @@ h1, h2, h3 { margin: 0; font-weight: 650; }
 .setup-detail pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-radius: 9px; background: #edf2e9; }
 .setup-detail code { overflow-wrap: anywhere; }
 .setup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+.control-center { grid-column: 1 / -1; width: 100%; max-width: 1280px; margin: 0 auto; }
+.control-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.control-heading h2 { font-size: 28px; margin-top: 4px; }
+.control-heading p, .control-card p { color: var(--muted); line-height: 1.5; }
+.control-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.control-card { display: grid; align-content: start; gap: 11px; padding: 22px; min-width: 0; }
+.control-card h3 { font-size: 19px; }
+.control-card p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.control-card label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.control-card label.check-field { display: flex; align-items: center; }
+.control-card input:not([type="checkbox"]), .control-card textarea, .control-card select { width: 100%; min-width: 0; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.control-card textarea { resize: vertical; }
+.control-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.control-inline select { flex: 1; }
+.control-tool-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.control-save { display: flex; justify-content: flex-end; margin: 20px 0 36px; }
+.backup-path { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--muted); }
+.backup-restore { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+@media (max-width: 1000px) { .control-grid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .control-tool-list { grid-template-columns: 1fr; } }
 .chat-feed { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(15px, 3vw, 34px); }
 .chat-empty {
   min-height: 100%;
@@ -236,6 +256,16 @@ textarea::placeholder, input::placeholder { color: #69796f; opacity: 1; }
 }
 .source-form textarea { resize: vertical; }
 .source-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.source-form input:not([type="checkbox"]), .source-secret input { width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); }
+.source-scopes { max-height: 310px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.source-scopes strong { display: block; margin-bottom: 8px; }
+.source-scope-head, .source-scope-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px; gap: 7px; align-items: center; padding: 6px 0; }
+.source-scope-head { font-size: 11px; color: var(--muted); }
+.source-scope-row { border-top: 1px solid var(--border); font-size: 13px; }
+.source-scope-row small { display: block; color: var(--muted); }
+.source-scope-row input { justify-self: center; }
+.source-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+.source-secret code { display: block; overflow-wrap: anywhere; margin: 9px 0; padding: 10px; border-radius: 7px; background: var(--page); }
 .task-review { border: 1px solid #e9d9a8; background: #fbf4df; border-radius: 12px; padding: 10px; }
 .source-preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: #f3f5ed; border-radius: 8px; font-size: 13px; margin: 8px 0; }
 

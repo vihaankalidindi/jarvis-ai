@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowDownToLine, Check, Clock3, Database, FileInput, ListChecks, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, Check, Clock3, Database, FileInput, ListChecks, RefreshCw, ShieldCheck } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { request } from "./api";
 
@@ -15,6 +15,8 @@ interface Source {
   kind: string;
   status: string;
   writes: string[];
+  reads: string[];
+  financial_reads: boolean;
   tasks: boolean;
   types: Counts[];
 }
@@ -40,6 +42,7 @@ interface Task {
 }
 
 interface BridgeState {
+  can_manage: boolean;
   health: string;
   sources: Source[];
   quarantine: Array<{ id: number; source: string; type: string | null; message: string; at: number }>;
@@ -87,10 +90,21 @@ export function Sources() {
   const [importType, setImportType] = useState("note");
   const [pasted, setPasted] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [newName, setNewName] = useState("muse");
+  const [newKind, setNewKind] = useState<"muse" | "manual">("muse");
+  const [writes, setWrites] = useState<string[]>([]);
+  const [reads, setReads] = useState<string[]>([]);
+  const [tasks, setTasks] = useState(false);
+  const [financialReads, setFinancialReads] = useState(false);
+  const [issued, setIssued] = useState<{ name: string } | null>(null);
+  const [endpoint, setEndpoint] = useState(window.location.origin);
 
   const load = useCallback(async () => setState(await request<BridgeState>("/muse/sources")), []);
   useEffect(() => {
     void load().catch((failure) => setError(failure.message));
+    void request<{ settings: { tailnet_enabled: boolean; tailnet_host: string } }>("/control/settings")
+      .then((control) => { if (control.settings.tailnet_enabled) setEndpoint(`https://${control.settings.tailnet_host}`); })
+      .catch(() => undefined);
   }, [load]);
 
   async function act(label: string, action: () => Promise<void>) {
@@ -104,6 +118,19 @@ export function Sources() {
     } finally {
       setBusy("");
     }
+  }
+
+  function toggle(type: string, list: string[], change: (value: string[]) => void) {
+    change(list.includes(type) ? list.filter((item) => item !== type) : [...list, type]);
+  }
+
+  async function copyConnection() {
+    if (!issued) return;
+    if (!window.confirm(`Copy ${issued.name}'s private credential and Muse instructions to this Mac's clipboard?`)) return;
+    await request("/muse/sources/" + encodeURIComponent(issued.name) + "/copy", {
+      base_url: endpoint.trim(), approved: true,
+    });
+    setNotice("Connection instructions copied. Paste them into Muse's private settings.");
   }
 
   const taskSources = state?.sources.filter((source) => source.tasks && source.status === "active") ?? [];
@@ -131,14 +158,65 @@ export function Sources() {
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="saved" role="status"><Check size={15} />{notice}</p>}
     <div className="sources-grid">
+      {state?.can_manage && <Panel title="Connect a source" icon={<ShieldCheck size={18} />}>
+        <p className="source-detail">Choose exactly what Muse may send or read. Jarvis keeps its credential in this Mac's Keychain and shows it only when you create or rotate it.</p>
+        <form className="source-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!window.confirm(`Connect ${newName} with ${writes.length} write and ${reads.length} read scopes?`)) return;
+          void act("enroll", async () => {
+            const created = await request<{ name: string }>("/muse/sources/enroll", {
+              name: newName, kind: newKind, writes, reads, tasks, financial_reads: financialReads, approved: true,
+            });
+            setIssued(created);
+            setNotice("Connection created. Copy the instructions before closing this page.");
+            await load();
+          });
+        }}>
+          <div className="source-form-row">
+            <label>Connection name<input value={newName} maxLength={40} pattern="[a-z0-9-]+" required
+              onChange={(event) => setNewName(event.target.value)} /></label>
+            <label>Connection type<select value={newKind} onChange={(event) => {
+              setNewKind(event.target.value as "muse" | "manual"); setTasks(false);
+            }}><option value="muse">Muse</option><option value="manual">Manual client</option></select></label>
+          </div>
+          <div className="source-scopes">
+            <strong>Data permissions</strong>
+            <div className="source-scope-head"><span>Type</span><span>Send to Jarvis</span><span>Read from Jarvis</span></div>
+            {state?.types.map((type) => <div className="source-scope-row" key={type.name}>
+              <span>{name(type.name)} <small>{type.domain}</small></span>
+              <input type="checkbox" aria-label={`Allow ${type.name} writes`} checked={writes.includes(type.name)}
+                onChange={() => toggle(type.name, writes, setWrites)} />
+              <input type="checkbox" aria-label={`Allow ${type.name} reads`} checked={reads.includes(type.name)}
+                onChange={() => toggle(type.name, reads, setReads)} />
+            </div>)}
+          </div>
+          {newKind === "muse" && <label className="check-field"><input type="checkbox" checked={tasks}
+            onChange={(event) => setTasks(event.target.checked)} /> Allow Muse to claim tasks I approve in Jarvis</label>}
+          {reads.some((type) => ["transaction", "account_balance", "holding", "price_quote"].includes(type)) &&
+            <label className="check-field"><input type="checkbox" checked={financialReads}
+              onChange={(event) => setFinancialReads(event.target.checked)} /> Explicitly allow these financial reads</label>}
+          <button className="button primary" disabled={!!busy || !newName.trim() || (!writes.length && !reads.length)}>Create connection</button>
+        </form>
+        {issued && <div className="source-entry source-secret" role="status">
+          <strong>Save this connection now · {issued.name}</strong>
+          <p>Its credential stays in Mac Keychain. The Copy button puts the scoped connection details on this Mac's clipboard for Muse. Rotating disables the old token immediately.</p>
+          <label className="source-form">Muse server address<input value={endpoint}
+            onChange={(event) => setEndpoint(event.target.value)} /></label>
+          <div className="source-actions">
+            <button className="button primary" type="button" onClick={() => void act("copy", copyConnection)}>Copy token and Muse instructions</button>
+            <button className="button secondary" type="button" onClick={() => setIssued(null)}>Done</button>
+          </div>
+        </div>}
+      </Panel>}
       <Panel title="Connections" icon={<Database size={18} />}>
-        {!state?.sources.length && <p className="source-empty">Enroll a Muse source on your Mac to start syncing.</p>}
+        {!state?.sources.length && <p className="source-empty">Create a scoped connection above to start syncing.</p>}
         {state?.sources.map((source) => <article key={source.name} className="source-entry">
           <div className="source-row">
             <div><strong>{source.name}</strong>{source.name !== source.kind &&
               <span className="source-detail">{name(source.kind)}</span>}</div>
             <span className={"source-status " + source.status}>{name(source.status)}</span>
           </div>
+          <p className="source-detail">Can send: {source.writes.join(", ") || "none"}<br />Can read: {source.reads.join(", ") || "none"}{source.tasks && " · Approved tasks"}{source.financial_reads && " · Financial reads"}</p>
           {source.types.map((row) => <div className="source-count" key={row.type}>
             <div><strong>{name(row.type)}</strong><span className="source-detail">
               Synced {formatTime.format(row.last_sync * 1000)} · {row.count} {row.count === 1 ? "record" : "records"}
@@ -147,11 +225,35 @@ export function Sources() {
               {row.stale ? row.stale + " stale" : row.aging ? row.aging + " aging" : "Fresh"}
             </span>
           </div>)}
-          {source.status === "paused" && <button className="button secondary" disabled={!!busy}
+          {state?.can_manage && source.status === "paused" && <button className="button secondary" disabled={!!busy}
             onClick={() => void act(source.name, async () => {
-              await request("/muse/sources/" + encodeURIComponent(source.name) + "/resume", {});
+              if (!window.confirm(`Resume ${source.name} after reviewing its rejected records?`)) return;
+              await request("/muse/sources/" + encodeURIComponent(source.name) + "/resume", { approved: true });
               await load();
             })}>Resume after review</button>}
+          {state?.can_manage && !["inbox", "manual", "direct", "statements"].includes(source.name) && <div className="source-actions">
+            {source.status === "active" && <button className="button secondary" disabled={!!busy}
+              onClick={() => { if (window.confirm(`Pause ${source.name} and stop its sync?`)) void act(source.name, async () => {
+                await request("/muse/sources/" + encodeURIComponent(source.name) + "/pause", { approved: true }); await load();
+              }); }}>Pause</button>}
+            {source.status !== "revoked" && <button className="button secondary" disabled={!!busy}
+              onClick={() => { if (window.confirm(`Rotate ${source.name}'s credential? Muse must use the new token.`)) void act(source.name, async () => {
+                setIssued(await request<{ name: string }>("/muse/sources/" + encodeURIComponent(source.name) + "/rotate", { approved: true }));
+                setNotice("Credential rotated. Copy the new instructions now."); await load();
+              }); }}>Rotate token</button>}
+            {source.status !== "revoked" && <button className="button secondary" disabled={!!busy}
+              onClick={() => { if (window.confirm(`Revoke ${source.name} immediately? Muse will lose access.`)) void act(source.name, async () => {
+                await request("/muse/sources/" + encodeURIComponent(source.name) + "/revoke", { approved: true }); await load();
+              }); }}>Revoke</button>}
+            <button className="button secondary" disabled={!!busy} onClick={() => {
+              const typed = window.prompt(`Delete ${source.name} and its imported records? Type its name to confirm.`);
+              if (typed !== source.name) return;
+              void act(source.name, async () => {
+                await request("/muse/sources/" + encodeURIComponent(source.name) + "/forget", { approved: true, name: typed });
+                await load();
+              });
+            }}>Forget records</button>
+          </div>}
         </article>)}
       </Panel>
       <Panel title="Needs attention" icon={<AlertCircle size={18} />}>

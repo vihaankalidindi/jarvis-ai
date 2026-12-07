@@ -1,14 +1,15 @@
-# Jarvis 0.2.3 Alpha
+# Jarvis 0.3.0 Alpha
 
-**Alpha build. Live device checks remain.** This patch replaces the separate setup utility and browser handoff with a real **Jarvis.app** in Applications. The Mac app opens the full bundled dashboard in its own window, starts and stops its private local services, shows first-run progress and the authenticator key, and provides menu bar access to logs and the approved knowledge folder.
+**Alpha build. Live device checks remain.** This release brings connection and automation setup into **Jarvis.app**. The installed Mac app now starts Muse Bridge and its local inbox automatically. The Sources screen creates scoped connections, shows exactly what each source may send or read, copies Muse instructions, and lets you pause, resume, rotate, revoke, or forget a connection.
 
-- The Apple silicon installer includes the compiled Mac app, built dashboard assets, approved blue AI orb, and precompiled Calendar and Reminders helper. Installed users do not need a source checkout, Node, or Xcode Command Line Tools.
-- First launch downloads missing free local runtime, model, and voice files. It reuses existing Ollama models when possible. The dashboard remains voice first with a visible Text toggle. Choose **Start listening** in Chat while its window is open.
-- Local plan actions can be read, created, edited, and marked open, done, or cut through Jarvis. Every change requires its own approval and is audited.
-- Existing private data workspaces, Muse Bridge, model routing, approvals, and encrypted backup and restore remain in the source build. Muse source enrollment, tailnet configuration, and backup destinations still require owner setup.
+- **Control Center:** Choose local fast, planning, coding, and vision models; download free Ollama models; allow Messages, apps, and Shortcuts; and turn individual assistant tools on or off. Every action that sends, changes, or controls something still requires its own confirmation.
+- **Private data:** Choose or remove the knowledge folder, open the local inbox, and manage Muse scopes and approved tasks in the app. Muse tokens remain in Mac Keychain; the app copies the credential and integration instructions to the clipboard only after you approve that step.
+- **Remote access:** Enter a Tailscale host, login, and admitted device IPs in Control Center. Jarvis attempts to configure Tailscale Serve on restart. The Tailscale app must be installed and signed in separately; the Control Center reports when that route could not start.
+- **Encrypted backups:** The package includes free age tools. Choose destinations, schedule a nightly encrypted copy, run a backup, restore into a new folder, and switch to a verified restore from the app. Jarvis keeps the previous data folder.
+- The installer still includes the compiled Apple silicon Mac app, dashboard assets, Calendar and Reminders helper, and local voice. First launch downloads missing free runtime, model, and speech files.
 
-**Start here:** [Mac setup](https://github.com/vihaankalidindi/jarvis-ai/blob/v0.2.3/docs/FINAL_SETUP.md). The attached `Jarvis-0.2.3.pkg` is unsigned and runs on Apple silicon macOS 14 or later.
+**Start here:** [Mac setup](https://github.com/vihaankalidindi/jarvis-ai/blob/v0.3.0/docs/FINAL_SETUP.md). The attached `Jarvis-0.3.0.pkg` is unsigned and runs on Apple silicon macOS 14 or later.
 
-The automated suite uses synthetic speech and Ollama fixtures. A live Mac microphone, EventKit permission prompts, Tailscale iPhone access, paired Watch, and scheduled backup destinations must be checked on those devices. See the [device checklist](https://github.com/vihaankalidindi/jarvis-ai/blob/v0.2.3/docs/device-checks.md).
+The automated suite uses fixtures. A live Mac microphone, EventKit permissions, Tailscale iPhone access, paired Watch, and scheduled backup destinations still require checks on those devices. See the [device checklist](https://github.com/vihaankalidindi/jarvis-ai/blob/v0.3.0/docs/device-checks.md).
 
-No paid API is required. Local models are the default, and cloud fallback is off in the package.
+No paid API is required. Cloud fallback remains off in the package.

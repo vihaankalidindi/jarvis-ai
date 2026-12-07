@@ -12,7 +12,7 @@ struct JarvisMain {
 }
 
 /// The installed product owns its local server and presents the bundled dashboard in a Mac window.
-final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate {
+final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private let fileManager = FileManager.default
     private var window: NSWindow!
     private var webView: WKWebView!
@@ -26,6 +26,7 @@ final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     private var poller: Timer?
     private var serverPort: Int?
     private var showingWorkspace = false
+    private var restartOnExit = false
     private var lastStatus = ""
     private var session: URL!
     private var support: URL!
@@ -76,7 +77,9 @@ final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
         container.layer?.backgroundColor = NSColor(srgbRed: 0.035, green: 0.075, blue: 0.12, alpha: 1).cgColor
         window.contentView = container
 
-        let webView = WKWebView(frame: container.bounds)
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(self, name: "jarvis")
+        let webView = WKWebView(frame: container.bounds, configuration: configuration)
         webView.translatesAutoresizingMaskIntoConstraints = false
         webView.isHidden = true
         webView.uiDelegate = self
@@ -270,6 +273,10 @@ final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
         statusLabel.stringValue = message?.isEmpty == false ? message! : "Jarvis stopped (\(status))."
         actionButton.title = "Restart Jarvis"
         actionButton.isEnabled = true
+        if restartOnExit {
+            restartOnExit = false
+            startWorker()
+        }
     }
 
     @objc private func openWorkspace() {
@@ -315,8 +322,10 @@ final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
         picker.allowsMultipleSelection = false
         guard picker.runModal() == .OK, let url = picker.url else { return }
         do {
-            try (url.resolvingSymlinksInPath().path + "\n").write(
+            let path = url.resolvingSymlinksInPath().path
+            try (path + "\n").write(
                 to: support.appendingPathComponent("knowledge-folder"), atomically: true, encoding: .utf8)
+            picked("knowledge-folder", path: path)
             showError("Knowledge folder saved. Quit and reopen Jarvis to use it.")
         } catch {
             showError("Could not save the folder: \(error.localizedDescription)")
@@ -324,6 +333,95 @@ final class JarvisApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     }
 
     @objc private func openLogs() { NSWorkspace.shared.open(session) }
+
+    private func trusted(_ frame: WKFrameInfo) -> Bool {
+        frame.securityOrigin.host == "127.0.0.1" && frame.securityOrigin.port == serverPort
+    }
+
+    private func picked(_ purpose: String, path: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["purpose": purpose, "path": path]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('jarvis-picked', {detail: \(json)}))")
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard trusted(message.frameInfo), let body = message.body as? [String: String],
+              let action = body["action"] else { return }
+        switch action {
+        case "restart":
+            if let worker, worker.isRunning {
+                restartOnExit = true
+                worker.terminate()
+            }
+        case "knowledge-folder":
+            chooseKnowledgeFolder()
+        case "remove-knowledge-folder":
+            let alert = NSAlert()
+            alert.messageText = "Remove Jarvis file access?"
+            alert.informativeText = "Jarvis will stop reading this approved folder after restart."
+            alert.addButton(withTitle: "Remove Access")
+            alert.addButton(withTitle: "Cancel")
+            if alert.runModal() == .alertFirstButtonReturn {
+                try? fileManager.removeItem(at: support.appendingPathComponent("knowledge-folder"))
+                picked("knowledge-folder", path: "")
+            }
+        case "app-bundle":
+            let picker = NSOpenPanel()
+            picker.canChooseDirectories = false
+            picker.canChooseFiles = true
+            picker.allowsMultipleSelection = false
+            if picker.runModal() == .OK, let url = picker.url,
+               url.pathExtension == "app", let identifier = Bundle(url: url)?.bundleIdentifier {
+                picked("app-bundle", path: identifier)
+            }
+        case "backup-folder", "restore-file":
+            let picker = NSOpenPanel()
+            picker.canChooseDirectories = action == "backup-folder"
+            picker.canChooseFiles = action == "restore-file"
+            picker.allowsMultipleSelection = false
+            if picker.runModal() == .OK, let path = picker.url?.path { picked(action, path: path) }
+        case "open-inbox":
+            let inbox = support.appendingPathComponent("inbox", isDirectory: true)
+            try? fileManager.createDirectory(at: inbox, withIntermediateDirectories: true,
+                                             attributes: [.posixPermissions: 0o700])
+            NSWorkspace.shared.open(inbox)
+        case "open-tailscale":
+            let installed = URL(fileURLWithPath: "/Applications/Tailscale.app")
+            if fileManager.fileExists(atPath: installed.path) {
+                NSWorkspace.shared.open(installed)
+            } else if let url = URL(string: "https://tailscale.com/download/mac") {
+                NSWorkspace.shared.open(url)
+            }
+        default:
+            break
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard trusted(frame) else { completionHandler(false); return }
+        let alert = NSAlert()
+        alert.messageText = "Confirm in Jarvis"
+        alert.informativeText = message
+        alert.addButton(withTitle: "Confirm")
+        alert.addButton(withTitle: "Cancel")
+        completionHandler(alert.runModal() == .alertFirstButtonReturn)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        guard trusted(frame) else { completionHandler(nil); return }
+        let alert = NSAlert()
+        alert.messageText = "Confirm in Jarvis"
+        alert.informativeText = prompt
+        let input = NSTextField(string: defaultText ?? "")
+        input.frame = NSRect(x: 0, y: 0, width: 330, height: 24)
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Continue")
+        alert.addButton(withTitle: "Cancel")
+        completionHandler(alert.runModal() == .alertFirstButtonReturn ? input.stringValue : nil)
+    }
 
     private func showError(_ message: String) {
         let alert = NSAlert()

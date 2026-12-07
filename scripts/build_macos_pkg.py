@@ -22,11 +22,28 @@ RUNTIME_FILES = {".py", ".swift", ".yml", ".md", ".plist", ".applescript"}
 def compile_helper(source: Path, output: Path, *, info: Path | None = None) -> None:
     if sys.platform != "darwin":
         raise RuntimeError("Build this native Mac installer on macOS with Apple's Swift compiler.")
-    command = ["xcrun", "swiftc", "-swift-version", "5", "-parse-as-library", "-O",
-               "-target", "arm64-apple-macos14.0", str(source)]
+    command = [
+        "xcrun",
+        "swiftc",
+        "-swift-version",
+        "5",
+        "-parse-as-library",
+        "-O",
+        "-target",
+        "arm64-apple-macos14.0",
+        str(source),
+    ]
     if info is not None:
-        command += ["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker",
-                    "__info_plist", "-Xlinker", str(info)]
+        command += [
+            "-Xlinker",
+            "-sectcreate",
+            "-Xlinker",
+            "__TEXT",
+            "-Xlinker",
+            "__info_plist",
+            "-Xlinker",
+            str(info),
+        ]
     subprocess.run([*command, "-o", str(output)], check=True)
 
 
@@ -40,15 +57,34 @@ def build_icon(source: Path, output: Path) -> None:
             for scale in (1, 2):
                 size = points * scale
                 suffix = "@2x" if scale == 2 else ""
-                subprocess.run(["sips", "-s", "format", "png", "-z", str(size), str(size),
-                                str(source), "--out", str(iconset / f"icon_{points}x{points}{suffix}.png")],
-                               check=True, stdout=subprocess.DEVNULL)
+                subprocess.run(
+                    [
+                        "sips",
+                        "-s",
+                        "format",
+                        "png",
+                        "-z",
+                        str(size),
+                        str(size),
+                        str(source),
+                        "--out",
+                        str(iconset / f"icon_{points}x{points}{suffix}.png"),
+                    ],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                )
         subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(output)], check=True)
 
 
-def stage_app(payload: Path, *, app_binary: Path | None = None,
-              automation_binary: Path | None = None,
-              icon_binary: Path | None = None) -> tuple[str, str]:
+def stage_app(
+    payload: Path,
+    *,
+    app_binary: Path | None = None,
+    automation_binary: Path | None = None,
+    icon_binary: Path | None = None,
+    age_binary: Path | None = None,
+    age_keygen_binary: Path | None = None,
+) -> tuple[str, str]:
     contents = payload / APP_NAME / "Contents"
     sources = contents / "Resources" / "jarvis"
     sources.mkdir(parents=True)
@@ -71,11 +107,23 @@ def stage_app(payload: Path, *, app_binary: Path | None = None,
     bridge = sources / "bin" / "jarvis-automation"
     bridge.parent.mkdir(parents=True)
     if automation_binary is None:
-        compile_helper(ROOT / "clients/macos/AutomationBridge.swift", bridge,
-                       info=ROOT / "clients/macos/AutomationBridge-Info.plist")
+        compile_helper(
+            ROOT / "clients/macos/AutomationBridge.swift",
+            bridge,
+            info=ROOT / "clients/macos/AutomationBridge-Info.plist",
+        )
     else:
         shutil.copyfile(automation_binary, bridge)
     bridge.chmod(0o755)
+    tools = []
+    for name, supplied in (("age", age_binary), ("age-keygen", age_keygen_binary)):
+        program = supplied or shutil.which(name)
+        if program is None:
+            raise RuntimeError(f"Install the free {name} tool before building the Mac installer.")
+        destination = sources / "bin" / name
+        shutil.copyfile(program, destination)
+        destination.chmod(0o755)
+        tools.append(destination)
     for file in (ROOT / "README.md", *sorted(ROOT.glob("requirements*.txt"))):
         shutil.copyfile(file, sources / file.name)
     for folder in ("core", "server", "clients", "docs", "scripts"):
@@ -100,7 +148,7 @@ def stage_app(payload: Path, *, app_binary: Path | None = None,
     for path in payload.rglob("*"):
         if path.is_dir():
             path.chmod(0o755)
-        elif path not in (executable, bridge, contents / "Resources" / "bootstrap.sh"):
+        elif path not in (executable, bridge, *tools, contents / "Resources" / "bootstrap.sh"):
             path.chmod(0o644)
     (contents / "Resources" / "bootstrap.sh").chmod(0o755)
     info = plistlib.loads((APP / "Info.plist").read_bytes())

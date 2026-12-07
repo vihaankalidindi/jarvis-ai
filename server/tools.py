@@ -92,11 +92,13 @@ class Toolbox:
     def __init__(
         self, store: Store, *, roots: tuple[Path, ...] = (),
         apple: Path | None = None, caldav_url: str | None = None,
+        disabled: frozenset[str] = frozenset(),
     ):
         self.store = store
         self.roots = tuple(root.resolve() for root in roots)
         self.apple = apple
         self.caldav_url = caldav_url
+        self.disabled = disabled
         self.tools = {
             "calendar_list": Tool(
                 "Read calendar events in the requested time range.", CalendarRange, self.calendar_list,
@@ -142,21 +144,27 @@ class Toolbox:
         state = Path(os.environ.get("JARVIS_DATA_DIR", "data")).expanduser()
         roots = tuple(Path(value).expanduser() for value in os.environ.get("JARVIS_FILE_ROOTS", "").split(os.pathsep) if value)
         apple = os.environ.get("JARVIS_APPLE_BRIDGE")
+        try:
+            disabled = json.loads(os.environ.get("JARVIS_DISABLED_TOOLS", "[]"))
+        except ValueError:
+            raise ValueError("Choose valid tool permissions in Jarvis settings.") from None
+        if not isinstance(disabled, list) or any(not isinstance(name, str) for name in disabled):
+            raise ValueError("Choose valid tool permissions in Jarvis settings.")
         return cls(Store(state / "jarvis.sqlite3"), roots=roots,
                    apple=Path(apple).expanduser().resolve() if apple else None,
-                   caldav_url=os.environ.get("JARVIS_CALDAV_URL"))
+                   caldav_url=os.environ.get("JARVIS_CALDAV_URL"), disabled=frozenset(disabled))
 
     def definitions(self) -> list[dict]:
         return [{"type": "function", "function": {
             "name": name, "description": f"{tool.permission}: {tool.description}",
             "parameters": tool.args.model_json_schema(),
-        }} for name, tool in self.tools.items() if tool.visible]
+        }} for name, tool in self.tools.items() if tool.visible and name not in self.disabled]
 
     def invoke(
         self, owner: str, name: str, arguments: dict, *, seen_writes: set[str] | None = None,
     ) -> ToolResult:
         tool = self.tools.get(name)
-        if tool is None or not tool.visible:
+        if tool is None or not tool.visible or name in self.disabled:
             self.store.record(owner, "unknown", "rejected", "Unavailable tool requested")
             return {"text": "That tool is unavailable."}
         try:
@@ -198,7 +206,7 @@ class Toolbox:
             return "Action declined."
         tool = self.tools.get(name)
         try:
-            if tool is None or tool.permission != Permission.ACT:
+            if tool is None or tool.permission != Permission.ACT or name in self.disabled:
                 raise ToolError("The approved tool is no longer configured.")
             result = tool.run(tool.args.model_validate_json(claim["args"]))
         except ToolError as exc:

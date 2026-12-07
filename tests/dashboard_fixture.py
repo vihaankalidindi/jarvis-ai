@@ -34,6 +34,12 @@ from server.tools import Toolbox
 
 scratch = TemporaryDirectory(prefix="jarvis-browser-test-")
 secret = b"12345678901234567890"
+if os.environ.get("JARVIS_TEST_CONTROL") == "1":
+    os.environ["JARVIS_SETUP_APP"] = "1"
+    os.environ["JARVIS_MUSE_DEV"] = "1"
+    os.environ["JARVIS_SUPPORT_DIR"] = scratch.name
+    os.environ["JARVIS_AGE_BIN"] = str(Path(scratch.name) / "bin/age")
+    os.environ["JARVIS_AGE_KEYGEN_BIN"] = str(Path(scratch.name) / "bin/age-keygen")
 
 
 class Reply(httpx.AsyncByteStream):

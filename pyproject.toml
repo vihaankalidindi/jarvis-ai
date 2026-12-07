@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-ai"
-version = "0.2.2"
+version = "0.3.0"
 description = "Local-first personal assistant and chief-of-staff foundation"
 requires-python = ">=3.12,<3.13"
 dependencies = [

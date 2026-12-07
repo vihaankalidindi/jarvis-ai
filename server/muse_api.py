@@ -2,10 +2,12 @@
 
 import asyncio
 import json
+import subprocess
+from pathlib import Path
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from time import monotonic
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import httpx
@@ -13,7 +15,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, 
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import AwareDatetime, StringConstraints, ValidationError
+from pydantic import AwareDatetime, Field, StrictBool, StringConstraints, ValidationError
 
 from core.federation.broker import DataBroker, hash_key, render_wants
 from core.federation.privacy import SensitiveData, canonical, check_sensitive
@@ -28,6 +30,7 @@ from core.federation.schemas import (
 )
 
 from .muse_mcp import require_read, rpc
+from .muse_keys import read_source_token, remove_source_token, save_source_token
 from .muse_store import INTERNAL_SOURCES, BridgeError, BridgeStore, Grant
 from .muse_tasks import Claim, Decide, Failed, Outbox, TaskDraft
 
@@ -46,6 +49,35 @@ class ShareNote(Contract):
     text: Summary
     title: Label = "Shared note"
     captured_at: AwareDatetime
+
+
+class SourceEnrollment(Contract):
+    name: Annotated[str, StringConstraints(strict=True, min_length=1, max_length=40)]
+    kind: Literal["muse", "manual"] = "muse"
+    writes: set[str]
+    reads: set[str] = Field(default_factory=set)
+    tasks: StrictBool = False
+    financial_reads: StrictBool = False
+    approved: StrictBool
+
+
+class SourceDecision(Contract):
+    approved: StrictBool
+
+
+class SourceForget(SourceDecision):
+    name: str
+
+
+class SourceCopy(SourceDecision):
+    base_url: str
+
+
+def local_owner(request: Request, approved: bool = True) -> None:
+    if request.state.owner != "local":
+        raise HTTPException(403, "Manage source credentials in Jarvis on the Mac.")
+    if not approved:
+        raise HTTPException(400, "Confirm this connection change first.")
 
 
 async def body(request: Request) -> object:
@@ -191,7 +223,7 @@ def install_muse(
 
     @router.get("/ingest/openapi.json", include_in_schema=False)
     def openapi(_grant: Auth) -> dict:
-        spec = get_openapi(title="Jarvis Muse Bridge", version="0.2.2", routes=router.routes)
+        spec = get_openapi(title="Jarvis Muse Bridge", version="0.3.0", routes=router.routes)
         envelope = Envelope.model_json_schema(ref_template="#/components/schemas/{model}")
         definitions = envelope.pop("$defs", {})
         spec.setdefault("components", {}).setdefault("schemas", {}).update(
@@ -339,6 +371,8 @@ def install_muse(
                     "status": status,
                     "types": current,
                     "writes": sorted(grant.writes),
+                    "reads": sorted(grant.reads),
+                    "financial_reads": grant.financial_reads,
                     "tasks": grant.tasks and grant.token is not None,
                 }
             )
@@ -349,6 +383,7 @@ def install_muse(
                 )
         stale = sum(row["stale"] for row in counts)
         return {
+            "can_manage": request.state.owner == "local",
             "sources": connections,
             "quarantine": bridge.quarantine(),
             "wants": all_wants,
@@ -363,8 +398,97 @@ def install_muse(
             ),
         }
 
+    @app.post(f"{DASH}/sources/enroll", status_code=201)
+    def enroll_source(value: SourceEnrollment, request: Request) -> dict:
+        local_owner(request, value.approved)
+        directory = bridge.store.path.parent
+        bridge.issue(
+            value.name,
+            value.kind,
+            value.writes,
+            value.reads,
+            tasks=value.tasks,
+            financial_reads=value.financial_reads,
+            save_token=lambda secret: save_source_token(directory, value.name, secret),
+        )
+        return {"name": value.name, "credential_ready": True}
+
+    @app.post(f"{DASH}/sources/{{name}}/rotate")
+    def rotate_source(name: str, value: SourceDecision, request: Request) -> dict:
+        local_owner(request, value.approved)
+        bridge.rotate(
+            name, lambda secret: save_source_token(bridge.store.path.parent, name, secret)
+        )
+        return {"name": name, "credential_ready": True}
+
+    @app.post(f"{DASH}/sources/{{name}}/copy")
+    def copy_instructions(name: str, value: SourceCopy, request: Request) -> dict:
+        local_owner(request, value.approved)
+        from urllib.parse import urlsplit
+
+        try:
+            parsed = urlsplit(value.base_url)
+            if parsed.port == 0:
+                raise ValueError("Invalid port")
+        except ValueError:
+            raise HTTPException(422, "Use Jarvis's local or private Tailscale address.") from None
+        if (
+            parsed.username
+            or parsed.password
+            or parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+            or not parsed.hostname
+            or not (
+                (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))
+                or (parsed.scheme == "https" and parsed.hostname.endswith(".ts.net"))
+            )
+        ):
+            raise HTTPException(422, "Use Jarvis's local or private Tailscale address.")
+        grant = bridge.source(name)
+        token = read_source_token(bridge.store.path.parent, name)
+        if grant.token is None or token is None:
+            raise HTTPException(409, "This connection has no active credential in Mac Keychain.")
+        base = value.base_url.rstrip("/")
+        guide = (Path(__file__).resolve().parent.parent / "docs" / "MUSE_INTEGRATION.md").read_text(
+            encoding="utf-8"
+        )
+        contents = (
+            f"JARVIS CONNECTION — {name}\nBase URL: {base}\nBearer token: {token}\n"
+            f"Use GET {base}/muse/wants every 30 minutes and POST {base}/ingest/batch "
+            f"for the approved scopes.\n\n{guide}"
+        )
+        try:
+            subprocess.run(["/usr/bin/pbcopy"], input=contents, text=True, timeout=5, check=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(503, "Could not copy the instructions on this Mac.") from exc
+        return {"status": "copied"}
+
+    @app.post(f"{DASH}/sources/{{name}}/pause")
+    def pause_source(name: str, value: SourceDecision, request: Request) -> dict:
+        local_owner(request, value.approved)
+        bridge.pause(name, request.state.owner)
+        return {"status": "paused"}
+
+    @app.post(f"{DASH}/sources/{{name}}/revoke")
+    def revoke_source(name: str, value: SourceDecision, request: Request) -> dict:
+        local_owner(request, value.approved)
+        bridge.revoke(name)
+        remove_source_token(bridge.store.path.parent, name)
+        return {"status": "revoked"}
+
+    @app.post(f"{DASH}/sources/{{name}}/forget")
+    def forget_source(name: str, value: SourceForget, request: Request) -> dict:
+        local_owner(request, value.approved)
+        if value.name != name:
+            raise HTTPException(422, "Repeat the source name to remove its local records.")
+        bridge.forget(name)
+        remove_source_token(bridge.store.path.parent, name)
+        return {"status": "forgotten"}
+
     @app.post(f"{DASH}/sources/{{name}}/resume")
-    def resume(name: str, request: Request) -> dict:
+    def resume(name: str, value: SourceDecision, request: Request) -> dict:
+        local_owner(request, value.approved)
         bridge.resume(name, request.state.owner)
         return {"status": "active"}
 
@@ -375,6 +499,13 @@ def install_muse(
             for grant in bridge.sources()
             if grant.kind == "muse" and grant.token and not grant.paused
         ) or render_wants("Muse", [])
+
+    @app.get(f"{DASH}/integration", response_class=PlainTextResponse)
+    def integration_guide(request: Request) -> str:
+        local_owner(request)
+        return (Path(__file__).resolve().parent.parent / "docs" / "MUSE_INTEGRATION.md").read_text(
+            encoding="utf-8"
+        )
 
     @app.post(f"{DASH}/tasks", status_code=201)
     def draft(value: TaskDraft, request: Request) -> dict:

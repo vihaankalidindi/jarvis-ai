@@ -1,6 +1,6 @@
 # Jarvis
 
-**ALPHA RELEASE · 0.2.3.** The Mac package installs a real **Jarvis.app** with the private dashboard in its own window, the approved AI orb, a local British voice profile, memory search, and approval-gated plan actions. Live Mac, iPhone, and Watch integrations still require device verification. [Full Mac setup](docs/FINAL_SETUP.md) · [Device checks](docs/device-checks.md)
+**ALPHA RELEASE · 0.3.0.** The Mac package installs **Jarvis.app** with the private dashboard and an in-app Control Center for Muse, models, automations, Tailscale, and encrypted backups. It also includes the approved AI orb, a local British voice profile, memory search, and approval-gated plan actions. Live Mac, iPhone, and Watch integrations still require device verification. [Full Mac setup](docs/FINAL_SETUP.md) · [Device checks](docs/device-checks.md)
 
 Jarvis is a local voice and text assistant. FastAPI owns the conversation history, model routing, memory, and approvals. Ollama runs on the same machine. The terminal and Apple clients stream replies, and the Apple Watch relays through the iPhone. See the [architecture and data flow](docs/architecture.md).
 
@@ -8,21 +8,21 @@ The chief-of-staff alpha source build includes daily briefings, planning, career
 
 ## Mac setup installer
 
-Download `Jarvis-0.2.3.pkg` from [Jarvis 0.2.3 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.2.3). It installs the native Mac app with the full private dashboard built in. Use the [source setup](docs/FINAL_SETUP.md) for advanced Muse Bridge and backup configuration.
+Download `Jarvis-0.3.0.pkg` from [Jarvis 0.3.0 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.3.0). It installs the native Mac app with the full private dashboard built in. Use the [source setup](docs/FINAL_SETUP.md) for advanced Muse Bridge and backup configuration.
 
-On an Apple silicon Mac running macOS 14 or later, open `Jarvis-0.2.3.pkg`, complete the installer, and open **Jarvis** in Applications. The app prepares local Python, speech, memory dependencies, and Ollama on first launch. It reuses installed models and downloads any missing ones; a fresh setup can download about 6.5 GB. The Calendar and Reminders helper is prebuilt in the package, so Xcode Command Line Tools are not required.
+On an Apple silicon Mac running macOS 14 or later, open `Jarvis-0.3.0.pkg`, complete the installer, and open **Jarvis** in Applications. The app prepares local Python, speech, memory dependencies, and Ollama on first launch. It reuses installed models and downloads any missing ones; a fresh setup can download about 6.5 GB. The Calendar and Reminders helper and encrypted backup tools are prebuilt in the package, so Xcode Command Line Tools are not required.
 
 If you installed the earlier alpha, **Jarvis Setup.app** may still be in Applications. Open the new **Jarvis.app**; the installer leaves the older app in place until you remove it yourself.
 
 When first launch finishes, add the displayed login key to Apple Passwords or another authenticator and choose **Open Jarvis**. Enter the six-digit code in the app. The dashboard starts in voice mode; allow Mac microphone access, choose **Start listening**, say “Jarvis, say hello,” and pause. Choose **Text** to type instead. Jarvis runs its local services while the app is open; quitting the app stops them. The menu bar icon has **Show Login Key**, **Open Logs**, and **Quit Jarvis**. Keep the login key private; it is stored in a mode-0600 file for that run and in macOS Keychain.
 
-Choose **Choose Knowledge Folder** from the Jarvis menu bar icon to approve one local folder for read-only file tools, then quit and reopen Jarvis to apply it. Jarvis can list that folder and read UTF-8 text files under 48 KB inside it. Its local notes, saved memory, and imported data can add context. It does not gain general access to your Mac or the web from this choice.
+Open **Setup** in Jarvis to choose or remove its read-only knowledge folder, manage models and Mac actions, admit Tailscale devices, and schedule encrypted backups. Open **Sources** to create and manage Muse connections. Changes that affect local services restart from the app. The menu bar icon also offers the knowledge folder picker. Jarvis can list that folder and read UTF-8 text files under 48 KB inside it. Its local notes, saved memory, and imported data can add context. It does not gain general access to your Mac or the web from this choice.
 
 The installer is unsigned. If macOS blocks its first launch, go to **System Settings → Privacy & Security → Open Anyway** after attempting to open it. Use the same macOS confirmation if prompted when opening Jarvis. Jarvis stores its managed runtime and local data in `~/Library/Application Support/Jarvis`. The app uses a private loopback address; it does not open a browser.
 
-To rebuild the installer on a Mac from this source directory, run `npm --prefix web ci`, `npm --prefix web run build`, then `python3.12 -m scripts.build_macos_pkg Jarvis-0.2.3.pkg`. It uses Apple's built-in Swift compiler and packaging tools. The installed app does not need Node or Xcode Command Line Tools.
+To rebuild the installer on a Mac from this source directory, run `npm --prefix web ci`, `npm --prefix web run build`, then `python3.12 -m scripts.build_macos_pkg Jarvis-0.3.0.pkg`. It uses Apple's built-in Swift compiler and packaging tools. The installed app does not need Node or Xcode Command Line Tools.
 
-Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline was `0.1.0`, its payload fix was `0.1.1`, the chief-of-staff source build was `0.2.0`, the bundled interface update was `0.2.2`, and the native app packaging fix is `0.2.3`.
+Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline was `0.1.0`, its payload fix was `0.1.1`, the chief-of-staff source build was `0.2.0`, the bundled interface update was `0.2.2`, the native app packaging fix was `0.2.3`, and the in-app connection controls are `0.3.0`.
 
 ## Milestone 1 status
 

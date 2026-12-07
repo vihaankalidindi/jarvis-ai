@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Build the bundled dashboard
         run: |
+          brew install age
           python -m scripts.check_web_names
           npm --prefix web ci
           npm --prefix web run build
@@ -38,6 +39,8 @@ jobs:
           test -n "$app"
           test -x "$app/Contents/MacOS/Jarvis"
           test -x "$app/Contents/Resources/jarvis/bin/jarvis-automation"
+          test -x "$app/Contents/Resources/jarvis/bin/age"
+          test -x "$app/Contents/Resources/jarvis/bin/age-keygen"
           test -f "$app/Contents/Resources/jarvis/web/dist/index.html"
           file "$app/Contents/MacOS/Jarvis" | grep arm64
           shasum -a 256 "Jarvis-${version}.pkg" > "Jarvis-${version}.pkg.sha256"

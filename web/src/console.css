@@ -54,6 +54,7 @@ textarea::placeholder, input::placeholder { color: #9eb5c7; }
 .approval-card h3, .plan-warning, .plan-aging { color: #f3d397; }
 .capture-icon, .reminder-icon, .plan-icon, .rank { background: #173d57; color: #9fdefb; }
 .capture-panel textarea, .sign-in-card input, .source-form select, .source-form textarea,
+.source-form input:not([type="checkbox"]), .source-secret input,
 .plan-form input:not([type="checkbox"]), .plan-form textarea, .plan-form select,
 .plan-editor select, .plan-filter input, .plan-filter select, .lab-field select {
   background: #10283b; border-color: #34536a; color: #e5f3ff;

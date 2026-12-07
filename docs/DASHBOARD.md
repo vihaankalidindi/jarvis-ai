@@ -1,10 +1,10 @@
 # Jarvis dashboard
 
-The installable web app shares Jarvis's local conversation, tools, and approvals. It can stream a reply, send a photo to the local vision model, prepare a daily briefing, manage goals, and capture notes. Only the app shell is cached for offline use. [Goals, capture, and daily briefing](PLANNING.md)
+Jarvis.app includes this dashboard in its own Mac window. It shares Jarvis's local conversation, tools, and approvals. It can stream a reply, send a photo to the local vision model, prepare a daily briefing, manage goals, and capture notes. The installed app's **Setup** Control Center manages models, automations, private device access, and encrypted backups; **Sources** manages Muse connections. The browser source build caches only its app shell for offline use. [Goals, capture, and daily briefing](PLANNING.md)
 
 ## Start on your Mac
 
-Open a terminal in the Jarvis checkout. If the alpha setup app is already running a Jarvis server, use **Stop Jarvis** in that app before starting this one. If you want to reuse the alpha's history and notes, set `JARVIS_DATA_DIR` to `~/Library/Application Support/Jarvis/data` in your shell before enrolling.
+The installed Mac app needs no terminal. The commands below are for developing from a source checkout. Quit Jarvis.app before starting a separate source server. To reuse the app's history and notes in a source run, set `JARVIS_DATA_DIR` to `~/Library/Application Support/Jarvis/data` before enrolling.
 
 ```sh
 brew install node uv

@@ -60,6 +60,15 @@ class Runtime:
         self.support = support
         self.session = session
         self.source = source
+        active_file = support / "active-data"
+        data_dir = support / "data"
+        if active_file.is_file():
+            selected = Path(active_file.read_text(encoding="utf-8").strip()).resolve()
+            restores = (support / "restores").resolve()
+            if selected == data_dir.resolve() or (
+                selected.parent == restores and (selected / "jarvis.sqlite3").is_file()
+            ):
+                data_dir = selected
         digest = hashlib.sha256()
         digest.update(sys.version.encode())
         for name in ("requirements.txt", "requirements-voice.txt"):
@@ -74,16 +83,39 @@ class Runtime:
             "PYTHONNOUSERSITE": "1",
             "PYTHONUNBUFFERED": "1",
             "JARVIS_SETUP_APP": "1",
-            "JARVIS_DATA_DIR": str(support / "data"),
+            "JARVIS_DATA_DIR": str(data_dir),
+            "JARVIS_SUPPORT_DIR": str(support),
+            "JARVIS_SESSION_DIR": str(session),
+            "JARVIS_AGE_BIN": str(source / "bin" / "age"),
+            "JARVIS_AGE_KEYGEN_BIN": str(source / "bin" / "age-keygen"),
             "JARVIS_VOICE_DIR": str(support / "voice"),
             "JARVIS_DASHBOARD": "1",
             "JARVIS_MEMORY": "1",
+            "JARVIS_MUSE": "1",
+            "JARVIS_MUSE_INBOX": str(support / "inbox"),
             "JARVIS_ALLOW_FREE_CLOUD": "0",
             "OLLAMA_NO_CLOUD": "1",
             "OLLAMA_NOPRUNE": "1",
             "OLLAMA_NUM_PARALLEL": "1",
             "TERM": "dumb",
         }
+        for name in (
+            "JARVIS_CONFIG",
+            "JARVIS_MESSAGES",
+            "JARVIS_MAC_APPS",
+            "JARVIS_SHORTCUTS",
+            "JARVIS_HOME_SHORTCUTS",
+            "JARVIS_DISABLED_TOOLS",
+            "JARVIS_FAST_MODEL",
+            "JARVIS_PLANNING_MODEL",
+            "JARVIS_TAILNET_HOST",
+            "JARVIS_TAILNET_LOGIN",
+            "JARVIS_CODE_MODEL",
+            "JARVIS_VISION_MODEL",
+            "JARVIS_TAILNET_DEVICES",
+            "JARVIS_TAILNET_ENABLED",
+        ):
+            self.env.pop(name, None)
         knowledge = support / "knowledge-folder"
         if knowledge.is_file():
             folder = Path(knowledge.read_text(encoding="utf-8").strip()).expanduser()
@@ -267,13 +299,106 @@ class Runtime:
             sleep(0.2)
         raise RuntimeError(f"{name} could not start. Open the logs to see why.")
 
+    def tailscale_command(self) -> str | None:
+        return next(
+            (
+                str(path)
+                for path in (
+                    shutil.which("tailscale"),
+                    Path("/opt/homebrew/bin/tailscale"),
+                    Path("/usr/local/bin/tailscale"),
+                    Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale"),
+                )
+                if path and Path(path).is_file() and os.access(path, os.X_OK)
+            ),
+            None,
+        )
+
+    def configure_tailnet(self, port: int) -> None:
+        marker = self.support / "tailnet-serve"
+        config = Path(self.env["JARVIS_DATA_DIR"]) / "config.json"
+        try:
+            settings = json.loads(config.read_text(encoding="utf-8")) if config.is_file() else {}
+        except (OSError, ValueError):
+            settings = {}
+        enabled = settings.get("JARVIS_TAILNET_ENABLED") == "1"
+        command = self.tailscale_command()
+        if not command:
+            write_file(
+                self.session / "tailnet-status",
+                "Install and sign in to Tailscale on this Mac to enable private access."
+                if enabled
+                else "Off",
+            )
+            return
+        if not enabled:
+            if marker.is_file():
+                try:
+                    result = subprocess.run(
+                        [command, "serve", "--https=443", "off"],
+                        capture_output=True,
+                        text=True,
+                        timeout=20,
+                        check=False,
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    write_file(
+                        self.session / "tailnet-status",
+                        "Could not turn off the previous Jarvis Tailscale Serve route.",
+                    )
+                    return
+                if result.returncode == 0:
+                    marker.unlink(missing_ok=True)
+                    write_file(self.session / "tailnet-status", "Off")
+                else:
+                    write_file(
+                        self.session / "tailnet-status",
+                        "Could not turn off the previous Jarvis Tailscale Serve route.",
+                    )
+            else:
+                write_file(self.session / "tailnet-status", "Off")
+            return
+        try:
+            result = subprocess.run(
+                [command, "serve", "--bg", "--https=443", f"http://127.0.0.1:{port}"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            write_file(
+                self.session / "tailnet-status",
+                "Tailscale could not start private access. Jarvis remains available on this Mac.",
+            )
+            return
+        if result.returncode:
+            write_file(
+                self.session / "tailnet-status",
+                "Could not start Tailscale Serve. Check that Tailscale is signed in and your device is connected.",
+            )
+            print(result.stderr[-1000:], flush=True)
+        else:
+            write_file(marker, str(port))
+            write_file(
+                self.session / "tailnet-status",
+                f"Private access enabled: https://{settings.get('JARVIS_TAILNET_HOST')}",
+            )
+
     def start(self) -> None:
         self.install_python_dependencies()
         self.install_voice()
         self.install_apple_bridge()
         from server.dashboard_auth import enroll, read_secret
+        from server.muse_keys import bridge_key, configured_bridge
+        from server.storage import Store
 
         data_dir = Path(self.env["JARVIS_DATA_DIR"])
+        self.status("Preparing private connections")
+        data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        (self.support / "inbox").mkdir(mode=0o700, parents=True, exist_ok=True)
+        bridge_key(data_dir, create=True)
+        configured_bridge(Store(data_dir / "jarvis.sqlite3"))
         secret = read_secret(data_dir)
         if secret is None:
             self.status("Creating your local dashboard sign-in")
@@ -312,6 +437,7 @@ class Runtime:
         with (self.session / "server.log").open("wb") as log:
             server = self.spawn([self.python, "-m", "server"], log=log)
         self.wait_ready(server, port, "/healthz", "Jarvis")
+        self.configure_tailnet(port)
         write_file(self.session / "ready", str(port))
         self.status(f"Jarvis is ready at http://127.0.0.1:{port}")
         while server.poll() is None and inference.poll() is None:

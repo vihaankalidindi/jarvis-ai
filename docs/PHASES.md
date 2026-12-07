@@ -207,3 +207,7 @@ Use [full Mac setup](FINAL_SETUP.md) for the source build, voice mode, and resto
 - Verification: 141 Python tests passed, 2 skipped; eight browser scenarios passed; Ruff, mypy, and the locked dependency check passed. The dashboard production build passed, the Kokoro model synthesized a playable 24 kHz WAV, and the unsigned package built with 150 payload files including the compiled interface and logo. Live macOS installation, microphone quality, permissions, iPhone, and Watch checks remain for the owner's devices.
 
 The macOS release runner found three TypeScript import pairs that differed only by case (`Development`, `Lab`, and `Money`). The 0.2.1 tag did not produce a package. Version 0.2.2 renames the data modules to distinct names and rebuilds the package on macOS.
+
+## 0.3.0 Alpha review
+
+The installed app now starts Muse Bridge and exposes scoped enrollment, credential rotation and revocation, tool and Mac action permissions, local model downloads, private Tailscale admission, and age-encrypted backup and restore from its GUI. Live Tailscale, EventKit, and scheduled backup checks on the owner's Mac remain device-specific.

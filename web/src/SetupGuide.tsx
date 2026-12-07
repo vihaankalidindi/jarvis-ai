@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { ReadState, Section } from "./Briefing";
 import { useRead } from "./planning";
+import { ControlCenter } from "./ControlCenter";
 
 type Status = {
   model_server: boolean;
@@ -21,6 +22,7 @@ export function SetupGuide() {
   const { data, error, refresh } = useRead<Status>("/setup/status");
   const [step, setStep] = useState(0);
   if (!data) return <ReadState error={error} retry={refresh} />;
+  if (data.packaged_app) return <ControlCenter />;
   const ready = [data.model_server && data.fast_model_ready, data.voice_ready,
     data.bridge_ready, data.tailnet_configured, false];
   return <div className="setup-page">

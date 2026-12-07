@@ -39,6 +39,9 @@ def main() -> None:
         selected = config_path(os.environ)
         base = read_settings(selected)
         apply_legacy_environment(base.with_environment(os.environ).data_dir)
+        if os.environ.get("JARVIS_SETUP_APP") == "1" and os.environ.get("JARVIS_TAILNET_ENABLED") != "1":
+            for name in ("JARVIS_TAILNET_HOST", "JARVIS_TAILNET_LOGIN", "JARVIS_TAILNET_DEVICES"):
+                os.environ.pop(name, None)
         settings = base.with_environment(os.environ)
     except ConfigurationError as exc:
         raise SystemExit(f"Jarvis configuration error. {exc}") from None
@@ -79,6 +82,8 @@ def main() -> None:
             cloud_enabled=settings.allow_free_cloud or legacy_cloud,
             fast_model=settings.fast_model,
             planning_model=settings.planning_model,
+            code_model=settings.code_model,
+            vision_model=settings.vision_model,
             dashboard=dashboard,
             bridge=bridge,
             inbox=inbox,

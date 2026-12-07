@@ -1,5 +1,13 @@
 # Review and run the Muse Bridge
 
+## Installed Mac app
+
+Open **Jarvis → Sources**. The installed app initializes Muse Bridge and its private inbox on first launch; no terminal setup is needed. In **Connect a source**, choose a name and select exactly the record types Muse may send and read. Task scope and financial reads require separate choices. Confirm to create the connection, then choose **Copy token and Muse instructions**. Paste those instructions into Muse's private connection settings and set its sync routine to every 30 minutes. The credential lives in the Mac Keychain and is copied only when you request it. If Muse runs on another device, set the server address to Jarvis's private Tailscale URL in the same screen.
+
+Use **Sources** to review freshness, wants, rejected records, and proposed Muse tasks. Each connection has controls to pause, resume, rotate, revoke, and forget its imported records. The **Setup** Control Center lets you open the local inbox, choose the knowledge folder, and configure Tailscale access and encrypted backups. Muse's own login and sync routine still have to be set inside Muse because Jarvis cannot authorize itself to control a separate app.
+
+## Advanced source setup
+
 Run the disposable mock on your Mac from the repo root. It starts the normal Jarvis server on loopback with a temporary database and synthetic records. It checks targeted sync, retry behavior, and task claims.
 
 ```sh

@@ -49,5 +49,11 @@ export default defineConfig({
       url: "http://127.0.0.1:18772/healthz",
       timeout: 30_000,
     },
+    {
+      command: "node e2e/server.mjs",
+      env: { JARVIS_TEST_PORT: "18773", JARVIS_TEST_CONTROL: "1" },
+      url: "http://127.0.0.1:18773/healthz",
+      timeout: 30_000,
+    },
   ],
 });

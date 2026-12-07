@@ -273,6 +273,14 @@ class BridgeStore:
             )
             audit.append(db, "local", "muse_source", "revoked", name, Permission.ACT)
 
+    def pause(self, name: str, owner: str) -> None:
+        with self.store.connect() as db:
+            grant = self.load_source(db, name)
+            if name in INTERNAL_SOURCES or grant.token is None:
+                raise BridgeError(422, "Choose an enrolled external source.")
+            db.execute("UPDATE bridge_sources SET paused='owner' WHERE name=?", (name,))
+            audit.append(db, owner, "muse_source", "paused", name, Permission.ACT)
+
     def resume(self, name: str, owner: str) -> None:
         with self.store.connect() as db:
             self.load_source(db, name)

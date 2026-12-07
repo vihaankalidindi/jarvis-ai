@@ -37,6 +37,8 @@ from .dashboard_lab import install_lab
 from .dashboard_money import install_money
 from .dashboard_planning import install_planning
 from .dashboard_time_network import install_time_network
+from .control import install_control
+from .backup_control import install_backup_control
 from .dashboard_store import DashboardStore
 from .local_ports import local_port
 from .memory import Memory, MemoryChange, embed
@@ -46,7 +48,7 @@ from .muse_store import BridgeStore
 from .muse_tools import install_data_tool
 from .ollama.chat import OllamaError, ToolCall, stream_answer, user_message
 from .ollama.free_cloud import CLOUD_MODEL, FreeCloudConfig, free_answer
-from .ollama.router import FAST_MODEL, PLANNING_MODEL, Intent, Profile, default_profile, routes
+from .ollama.router import FAST_MODEL, PLANNING_MODEL, VISION_MODEL, Intent, Profile, default_profile, routes
 from .planning_schedule import PlanningSchedule
 from .voice import LocalSpeech, Speech, run_voice
 from .tools import ToolError, Toolbox
@@ -94,6 +96,8 @@ async def chat_events(
     *,
     fast_model: str = FAST_MODEL,
     planning_model: str = PLANNING_MODEL,
+    code_model: str | None = None,
+    vision_model: str = VISION_MODEL,
 ) -> AsyncIterator[str]:
     error = "Local Ollama produced no answer."
     context = list(context or [])
@@ -117,6 +121,8 @@ async def chat_events(
         has_image=body.image is not None,
         fast_model=fast_model,
         planning_model=planning_model,
+        code_model=code_model,
+        vision_model=vision_model,
     ):
         if route.notice:
             yield event("notice", message=route.notice)
@@ -184,6 +190,8 @@ def create_app(
     cloud_enabled: bool = True,
     fast_model: str = FAST_MODEL,
     planning_model: str = PLANNING_MODEL,
+    code_model: str | None = None,
+    vision_model: str = VISION_MODEL,
     dashboard: DashboardSettings | None = None,
     bridge: BridgeStore | None = None,
     inbox: Inbox | None = None,
@@ -233,6 +241,8 @@ def create_app(
                 cloud_config,
                 fast_model=fast_model,
                 planning_model=planning_model,
+                code_model=code_model,
+                vision_model=vision_model,
             ):
                 yield line
             return
@@ -272,6 +282,8 @@ def create_app(
                 context,
                 fast_model=fast_model,
                 planning_model=planning_model,
+                code_model=code_model,
+                vision_model=vision_model,
             ):
                 result = json.loads(line)
                 if result["type"] == "delta":
@@ -503,6 +515,9 @@ def create_app(
             }
 
     if toolbox is not None and web_store is not None and goals is not None and capture is not None:
+        if os.environ.get("JARVIS_SETUP_APP") == "1":
+            install_control(app, toolbox)
+            install_backup_control(app, toolbox)
         install_planning(
             app, toolbox, web_store, goals, capture, briefing_settings, fast_model, speech, lab
         )

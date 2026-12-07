@@ -88,6 +88,8 @@ class Settings(BaseModel):
     ollama_url: str = "http://127.0.0.1:11434"
     fast_model: MODEL_NAME = "qwen3:8b"
     planning_model: MODEL_NAME = "gpt-oss:20b"
+    code_model: MODEL_NAME = "devstral:24b"
+    vision_model: MODEL_NAME = "qwen2.5vl:7b"
     allow_free_cloud: StrictBool = False
     briefing: BriefingSettings = Field(default_factory=BriefingSettings)
 
@@ -136,7 +138,7 @@ class Settings(BaseModel):
             raise ValueError(error)
         return f"{url.scheme}://{url.netloc}"
 
-    @field_validator("fast_model", "planning_model")
+    @field_validator("fast_model", "planning_model", "code_model", "vision_model")
     @classmethod
     def local_model_name(cls, value: str) -> str:
         if value.casefold().endswith((":cloud", "-cloud")):
@@ -149,6 +151,8 @@ class Settings(BaseModel):
             "JARVIS_DATA_DIR": "data_dir",
             "JARVIS_FAST_MODEL": "fast_model",
             "JARVIS_PLANNING_MODEL": "planning_model",
+            "JARVIS_CODE_MODEL": "code_model",
+            "JARVIS_VISION_MODEL": "vision_model",
         }
         for variable, field in overrides.items():
             if variable in environment:
