@@ -12,6 +12,8 @@ Download `Jarvis-0.2.3.pkg` from [Jarvis 0.2.3 Alpha](https://github.com/vihaank
 
 On an Apple silicon Mac running macOS 14 or later, open `Jarvis-0.2.3.pkg`, complete the installer, and open **Jarvis** in Applications. The app prepares local Python, speech, memory dependencies, and Ollama on first launch. It reuses installed models and downloads any missing ones; a fresh setup can download about 6.5 GB. The Calendar and Reminders helper is prebuilt in the package, so Xcode Command Line Tools are not required.
 
+If you installed the earlier alpha, **Jarvis Setup.app** may still be in Applications. Open the new **Jarvis.app**; the installer leaves the older app in place until you remove it yourself.
+
 When first launch finishes, add the displayed login key to Apple Passwords or another authenticator and choose **Open Jarvis**. Enter the six-digit code in the app. The dashboard starts in voice mode; allow Mac microphone access, choose **Start listening**, say “Jarvis, say hello,” and pause. Choose **Text** to type instead. Jarvis runs its local services while the app is open; quitting the app stops them. The menu bar icon has **Show Login Key**, **Open Logs**, and **Quit Jarvis**. Keep the login key private; it is stored in a mode-0600 file for that run and in macOS Keychain.
 
 Choose **Choose Knowledge Folder** from the Jarvis menu bar icon to approve one local folder for read-only file tools, then quit and reopen Jarvis to apply it. Jarvis can list that folder and read UTF-8 text files under 48 KB inside it. Its local notes, saved memory, and imported data can add context. It does not gain general access to your Mac or the web from this choice.
