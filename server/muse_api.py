@@ -421,6 +421,23 @@ def install_muse(
         )
         return {"name": name, "credential_ready": True}
 
+    @app.post(f"{DASH}/sources/{{name}}/permissions")
+    def update_permissions(name: str, value: SourceEnrollment, request: Request) -> dict:
+        local_owner(request, value.approved)
+        if value.name != name or value.kind != bridge.source(name).kind:
+            raise HTTPException(
+                422, "Keep this connection's name and type when editing permissions."
+            )
+        bridge.update_permissions(
+            name,
+            value.writes,
+            value.reads,
+            tasks=value.tasks,
+            financial_reads=value.financial_reads,
+            save_token=lambda secret: save_source_token(bridge.store.path.parent, name, secret),
+        )
+        return {"name": name, "credential_ready": True}
+
     @app.post(f"{DASH}/sources/{{name}}/copy")
     def copy_instructions(name: str, value: SourceCopy, request: Request) -> dict:
         local_owner(request, value.approved)

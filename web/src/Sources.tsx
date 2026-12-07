@@ -91,6 +91,7 @@ export function Sources() {
   const [pasted, setPasted] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [newName, setNewName] = useState("muse");
+  const [editName, setEditName] = useState("");
   const [newKind, setNewKind] = useState<"muse" | "manual">("muse");
   const [writes, setWrites] = useState<string[]>([]);
   const [reads, setReads] = useState<string[]>([]);
@@ -162,20 +163,22 @@ export function Sources() {
         <p className="source-detail">Choose exactly what Muse may send or read. Jarvis keeps its credential in this Mac's Keychain and shows it only when you create or rotate it.</p>
         <form className="source-form" onSubmit={(event) => {
           event.preventDefault();
-          if (!window.confirm(`Connect ${newName} with ${writes.length} write and ${reads.length} read scopes?`)) return;
+          if (!window.confirm(`${editName ? "Change" : "Create"} ${newName} with ${writes.length} write and ${reads.length} read scopes? ${editName ? "Its old credential will stop working." : ""}`)) return;
           void act("enroll", async () => {
-            const created = await request<{ name: string }>("/muse/sources/enroll", {
+            const route = editName ? "/muse/sources/" + encodeURIComponent(editName) + "/permissions" : "/muse/sources/enroll";
+            const created = await request<{ name: string }>(route, {
               name: newName, kind: newKind, writes, reads, tasks, financial_reads: financialReads, approved: true,
             });
             setIssued(created);
-            setNotice("Connection created. Copy the instructions before closing this page.");
+            setNotice(editName ? "Permissions updated. Copy the new instructions into Muse." : "Connection created. Copy the instructions before closing this page.");
+            setEditName("");
             await load();
           });
         }}>
           <div className="source-form-row">
-            <label>Connection name<input value={newName} maxLength={40} pattern="[a-z0-9-]+" required
+            <label>Connection name<input value={newName} maxLength={40} pattern="[a-z0-9-]+" required disabled={!!editName}
               onChange={(event) => setNewName(event.target.value)} /></label>
-            <label>Connection type<select value={newKind} onChange={(event) => {
+            <label>Connection type<select value={newKind} disabled={!!editName} onChange={(event) => {
               setNewKind(event.target.value as "muse" | "manual"); setTasks(false);
             }}><option value="muse">Muse</option><option value="manual">Manual client</option></select></label>
           </div>
@@ -195,7 +198,8 @@ export function Sources() {
           {reads.some((type) => ["transaction", "account_balance", "holding", "price_quote"].includes(type)) &&
             <label className="check-field"><input type="checkbox" checked={financialReads}
               onChange={(event) => setFinancialReads(event.target.checked)} /> Explicitly allow these financial reads</label>}
-          <button className="button primary" disabled={!!busy || !newName.trim() || (!writes.length && !reads.length)}>Create connection</button>
+          <div className="source-actions"><button className="button primary" disabled={!!busy || !newName.trim() || (!writes.length && !reads.length)}>{editName ? "Save permissions and rotate token" : "Create connection"}</button>
+            {editName && <button type="button" className="button secondary" onClick={() => { setEditName(""); setNewName("muse"); setWrites([]); setReads([]); setTasks(false); setFinancialReads(false); }}>Cancel edit</button>}</div>
         </form>
         {issued && <div className="source-entry source-secret" role="status">
           <strong>Save this connection now · {issued.name}</strong>
@@ -232,6 +236,11 @@ export function Sources() {
               await load();
             })}>Resume after review</button>}
           {state?.can_manage && !["inbox", "manual", "direct", "statements"].includes(source.name) && <div className="source-actions">
+            <button className="button secondary" disabled={!!busy} onClick={() => {
+              setEditName(source.name); setNewName(source.name); setNewKind(source.kind as "muse" | "manual");
+              setWrites([...source.writes]); setReads([...source.reads]); setTasks(source.tasks);
+              setFinancialReads(source.financial_reads); window.scrollTo({ top: 0, behavior: "smooth" });
+            }}>Edit permissions</button>
             {source.status === "active" && <button className="button secondary" disabled={!!busy}
               onClick={() => { if (window.confirm(`Pause ${source.name} and stop its sync?`)) void act(source.name, async () => {
                 await request("/muse/sources/" + encodeURIComponent(source.name) + "/pause", { approved: true }); await load();

@@ -258,6 +258,50 @@ class BridgeStore:
             audit.append(db, "local", "muse_source", "rotated", name, Permission.ACT)
         return token
 
+    def update_permissions(
+        self,
+        name: str,
+        writes: set[str],
+        reads: set[str],
+        *,
+        tasks: bool = False,
+        financial_reads: bool = False,
+        save_token: Callable[[str], None] | None = None,
+    ) -> str:
+        if not (writes or reads) or (writes | reads) - SPECS.keys():
+            raise BridgeError(422, "Specify registered record types for this source.")
+        if any(SPECS[record_type].financial for record_type in reads) and not financial_reads:
+            raise BridgeError(422, "Financial reads require a separate explicit grant.")
+        token = secrets.token_urlsafe(32)
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            grant = self.load_source(db, name)
+            if name in INTERNAL_SOURCES:
+                raise BridgeError(422, "This is an internal source.")
+            if tasks and (grant.kind != "muse" or not writes):
+                raise BridgeError(
+                    422, "Task scope requires a Muse source with a result write scope."
+                )
+            if save_token is not None:
+                save_token(token)
+            db.execute(
+                "UPDATE bridge_sources SET writes=?, reads=?, tasks=?, financial_reads=?, token=? WHERE name=?",
+                (
+                    json.dumps(sorted(writes)),
+                    json.dumps(sorted(reads)),
+                    tasks,
+                    financial_reads,
+                    token_digest(token),
+                    name,
+                ),
+            )
+            db.execute(
+                "UPDATE bridge_tasks SET status='expired' WHERE source=? AND status IN ('pending','queued','claimed')",
+                (name,),
+            )
+            audit.append(db, "local", "muse_source", "permissions_updated", name, Permission.ACT)
+        return token
+
     def revoke(self, name: str) -> None:
         with self.store.connect() as db:
             self.load_source(db, name)

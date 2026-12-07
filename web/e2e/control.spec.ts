@@ -21,4 +21,9 @@ test("installed app controls Muse scopes and automation permissions in the GUI",
   await wizard.getByRole("button", { name: "Create connection" }).click();
   await expect(wizard.getByText("Save this connection now · muse-new")).toBeVisible();
   await expect(page.getByRole("region", { name: "Connections" })).toContainText("muse-new");
+  await page.getByRole("region", { name: "Connections" }).getByRole("button", { name: "Edit permissions" }).last().click();
+  await wizard.getByLabel("Allow note reads").check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await wizard.getByRole("button", { name: "Save permissions and rotate token" }).click();
+  await expect(page.getByRole("region", { name: "Connections" })).toContainText("Can read: note");
 });

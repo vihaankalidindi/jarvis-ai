@@ -83,6 +83,14 @@ async def test_muse_connection_is_scoped_approved_and_has_no_token_in_browser(in
         state = (await client.get("/v1/dashboard/muse/sources")).json()
         source = next(item for item in state["sources"] if item["name"] == "muse-owner")
         assert source["writes"] == ["note"] and source["tasks"]
+        old_digest = bridge.source("muse-owner").token
+        edited = await client.post(
+            "/v1/dashboard/muse/sources/muse-owner/permissions",
+            json=grant | {"reads": ["note"], "tasks": False},
+        )
+        assert edited.json() == result.json()
+        assert bridge.source("muse-owner").reads == frozenset({"note"})
+        assert bridge.source("muse-owner").token != old_digest
         assert (
             await client.post(
                 "/v1/dashboard/muse/sources/muse-owner/pause", json={"approved": True}
