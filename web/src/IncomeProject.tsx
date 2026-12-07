@@ -1,11 +1,11 @@
 import { BookOpen, CircleDollarSign, ClipboardList, Users } from "lucide-react";
 import { useState } from "react";
 import { ReadState, Section, SourceLine } from "./Briefing";
-import { optional } from "./development";
+import { optional } from "./developmentData";
 import { ProjectForm } from "./IncomeProjectForm";
 import { DraftForm } from "./LabForm";
-import { type Experiment, type IncomeOverview, type LabRecord, type Lead, type LedgerRow, type ProjectDetail, useLab } from "./lab";
-import { money } from "./money";
+import { type Experiment, type IncomeOverview, type LabRecord, type Lead, type LedgerRow, type ProjectDetail, useLab } from "./labData";
+import { money } from "./moneyData";
 import { day, text } from "./planning";
 
 const root = (id: string) => "/income/projects/" + id;

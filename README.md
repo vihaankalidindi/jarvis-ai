@@ -1,6 +1,6 @@
 # Jarvis
 
-**ALPHA RELEASE · 0.2.1.** The Mac package now includes the full private dashboard, the approved AI orb, a local British voice profile, guided setup, memory search, and approval-gated plan actions. Live Mac, iPhone, and Watch integrations still require device verification. [Full Mac setup](docs/FINAL_SETUP.md) · [Device checks](docs/device-checks.md)
+**ALPHA RELEASE · 0.2.2.** The Mac package now includes the full private dashboard, the approved AI orb, a local British voice profile, guided setup, memory search, and approval-gated plan actions. Live Mac, iPhone, and Watch integrations still require device verification. [Full Mac setup](docs/FINAL_SETUP.md) · [Device checks](docs/device-checks.md)
 
 Jarvis is a local voice and text assistant. FastAPI owns the conversation history, model routing, memory, and approvals. Ollama runs on the same machine. The terminal and Apple clients stream replies, and the Apple Watch relays through the iPhone. See the [architecture and data flow](docs/architecture.md).
 
@@ -8,9 +8,9 @@ The chief-of-staff alpha source build includes daily briefings, planning, career
 
 ## Mac setup installer
 
-Download `Jarvis-Setup-0.2.1.pkg` from [Jarvis 0.2.1 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.2.1). It bundles the full private dashboard. Use the [source setup](docs/FINAL_SETUP.md) for advanced Muse Bridge and backup configuration.
+Download `Jarvis-Setup-0.2.2.pkg` from [Jarvis 0.2.2 Alpha](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.2.2). It bundles the full private dashboard. Use the [source setup](docs/FINAL_SETUP.md) for advanced Muse Bridge and backup configuration.
 
-On an Apple silicon Mac running macOS 14 or later, open `Jarvis-Setup-0.2.1.pkg`, complete the installer, and open **Jarvis Setup** in Applications. Choose **Set Up & Start**. The setup app prepares local Python, speech, dashboard, and memory dependencies; reuses an installed Ollama and its model cache; and downloads missing models. A fresh setup can download about 6.5 GB. If Apple Command Line Tools are installed, setup also builds the Calendar and Reminders helper.
+On an Apple silicon Mac running macOS 14 or later, open `Jarvis-Setup-0.2.2.pkg`, complete the installer, and open **Jarvis Setup** in Applications. Choose **Set Up & Start**. The setup app prepares local Python, speech, dashboard, and memory dependencies; reuses an installed Ollama and its model cache; and downloads missing models. A fresh setup can download about 6.5 GB. If Apple Command Line Tools are installed, setup also builds the Calendar and Reminders helper.
 
 When the window says **Jarvis is ready**, choose **Show Login Key** and add it to Apple Passwords or another authenticator. Choose **Open Jarvis**, then enter its six-digit code. The full dashboard starts in voice mode; allow browser microphone access, choose **Start listening**, say “Jarvis, say hello,” and pause. Choose **Text** to type instead. **Test Text Reply** and the setup app's separate **Start Listening** are diagnostic options. Use **Stop Jarvis** to stop the processes started by the setup app. **Open Logs** opens the files for the current run. Keep the login key private; it is stored in a mode-0600 file for that run and in macOS Keychain.
 
@@ -18,9 +18,9 @@ Choose **Choose Knowledge Folder** in Jarvis Setup to approve one local folder f
 
 The installer is unsigned. If macOS blocks its first launch, try opening the package and then go to **System Settings → Privacy & Security → Open Anyway**. Use the same macOS confirmation if prompted when opening the setup app. Jarvis stores its managed setup and local data in `~/Library/Application Support/Jarvis`. When the app is running, its status shows the local address to use in a native client.
 
-To rebuild an installer on a Mac from this source directory, run `npm --prefix web ci`, `npm --prefix web run build`, then `python3.12 -m scripts.build_macos_pkg Jarvis-Setup-0.2.1.pkg`. It uses the built-in Apple packaging tools. The Linux build uses the free `macospkg` CLI. [macospkg releases](https://github.com/deploymenttheory/go-macos-pkg/releases)
+To rebuild an installer on a Mac from this source directory, run `npm --prefix web ci`, `npm --prefix web run build`, then `python3.12 -m scripts.build_macos_pkg Jarvis-Setup-0.2.2.pkg`. It uses the built-in Apple packaging tools. The Linux build uses the free `macospkg` CLI. [macospkg releases](https://github.com/deploymenttheory/go-macos-pkg/releases)
 
-Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline was `0.1.0`, its payload fix was `0.1.1`, the chief-of-staff source build was `0.2.0`, and the bundled interface update is `0.2.1`.
+Alpha builds start with `0`. Increase the middle number for a larger alpha release and use the last number for small updates and bug fixes. The first installer baseline was `0.1.0`, its payload fix was `0.1.1`, the chief-of-staff source build was `0.2.0`, and the bundled interface update is `0.2.2`.
 
 ## Milestone 1 status
 

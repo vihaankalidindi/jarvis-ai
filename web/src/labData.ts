@@ -1,5 +1,5 @@
 import { request } from "./api";
-import { type Snapshot } from "./development";
+import { type Snapshot } from "./developmentData";
 import { type RecordSource, useRead } from "./planning";
 
 export const lab = <T,>(path: string, body?: object) => request<T>("/lab" + path, body);

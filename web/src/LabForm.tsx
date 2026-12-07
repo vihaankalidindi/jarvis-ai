@@ -1,6 +1,6 @@
 import { type ReactNode, useRef } from "react";
 import { PlanForm } from "./Briefing";
-import { type LabRecord, lab } from "./lab";
+import { type LabRecord, lab } from "./labData";
 
 export function DraftForm({ path, record, submit, fields, children, saved }: {
   path: string;

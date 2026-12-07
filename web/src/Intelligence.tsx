@@ -2,7 +2,7 @@ import { BookOpen, ChartNoAxesCombined, ListFilter, Newspaper, Radar, Search } f
 import { useState } from "react";
 import { PlanForm, ReadState, Section, SourceLine } from "./Briefing";
 import { DraftForm } from "./LabForm";
-import { type Dossier, type Focus, type IntelligenceReport, type LabRecord, type Watch, evidenceKinds, lab, useLab } from "./lab";
+import { type Dossier, type Focus, type IntelligenceReport, type LabRecord, type Watch, evidenceKinds, lab, useLab } from "./labData";
 import { day, instant, text } from "./planning";
 
 const watchKinds: Record<Watch["kind"], string> = { company: "Company", role: "Role", topic: "Topic", industry: "Industry" };

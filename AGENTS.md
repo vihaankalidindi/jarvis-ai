@@ -66,7 +66,7 @@ The [Lab guide](docs/LAB.md) covers income projects and cited intelligence. The 
 
 The [Organizer guide](docs/ORGANIZE.md) covers calendar, coursework, focus suggestions, contacts, follow-ups, and approval-gated calendar and reminder actions. Its demo includes a mock Muse sync.
 
-The [full alpha setup](docs/FINAL_SETUP.md) covers the signed-in voice dashboard, Setup checklist, backup migration, and local M4 model benchmark. The 0.2.1 installer bundles the dashboard and local speech runtime; Muse source enrollment, tailnet access, and backups still require owner setup.
+The [full alpha setup](docs/FINAL_SETUP.md) covers the signed-in voice dashboard, Setup checklist, backup migration, and local M4 model benchmark. The 0.2.2 installer bundles the dashboard and local speech runtime; Muse source enrollment, tailnet access, and backups still require owner setup.
 
 ## Local server
 

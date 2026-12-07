@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Build the bundled dashboard
         run: |
+          python -m scripts.check_web_names
           npm --prefix web ci
           npm --prefix web run build
       - name: Build and inspect the unsigned Apple silicon installer

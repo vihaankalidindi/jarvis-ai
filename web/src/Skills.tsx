@@ -6,7 +6,7 @@ import {
   type Card, type CardDraft, type Certification, type DraftVersion, type LabCategory, type LabKind,
   type LearningSource, type Project, type ProjectItem, type Quiz, type Skill, type SkillBoard,
   type StudyBoard, type Track, available, develop, labCategories, labKinds, levels, optional, tracks, useDevelopment,
-} from "./development";
+} from "./developmentData";
 import { day, failureText, instant, localAge, numberId, text } from "./planning";
 
 function LevelSelect({ value }: { value: number }) {

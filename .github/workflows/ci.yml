@@ -22,10 +22,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y age
       - name: Install locked dependencies
-        run: uv sync --locked --extra memory --extra bridge --extra planning
+        run: uv sync --locked --extra memory --extra bridge --extra planning --extra voice
       - name: Check formatting and types
         run: |
-          uv run --no-sync ruff check core server tests clients/memory.py clients/terminal.py scripts/mock_muse.py scripts/demo_planning.py scripts/demo_development.py scripts/demo_money.py scripts/demo_lab.py scripts/demo_organize.py scripts/backup.py scripts/benchmark_local.py
+          uv run --no-sync ruff check core server tests clients/memory.py clients/terminal.py scripts/mock_muse.py scripts/demo_planning.py scripts/demo_development.py scripts/demo_money.py scripts/demo_lab.py scripts/demo_organize.py scripts/backup.py scripts/benchmark_local.py scripts/check_web_names.py
           uv run --no-sync ruff format --check core tests/test_agent.py tests/test_audit.py tests/test_config.py tests/test_project_memory.py
           uv run --no-sync ruff format --check server/dashboard*.py tests/dashboard_fixture.py tests/test_dashboard.py
           uv run --no-sync ruff format --check server/muse_*.py tests/test_federation.py tests/test_muse_api.py scripts/mock_muse.py
@@ -67,6 +67,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install the local test backend
         run: uv sync --locked --extra memory --extra bridge --extra planning
+      - name: Check Mac module names
+        run: python -m scripts.check_web_names
       - name: Build the dashboard
         working-directory: web
         run: |

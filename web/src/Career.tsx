@@ -6,7 +6,7 @@ import {
   type CareerBoard, type DraftVersion, type Feedback, type Keywords, type MaterialKind,
   type Question, type RoadmapStep, type Role, type RoleDraft, type RoleEvidence, type Stage,
   available, dateInput, deadlineKinds, develop, labKinds, materialKinds, optional, stages, useDevelopment, utcDate,
-} from "./development";
+} from "./developmentData";
 import { day, failureText, instant, localAge, text } from "./planning";
 
 export function ActionButton({ label, action, disabled = false }: {

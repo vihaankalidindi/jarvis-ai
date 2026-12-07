@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ReadState, Section, SourceLine } from "./Briefing";
 import { IncomeProjectPanel } from "./IncomeProject";
 import { ProjectForm, stages } from "./IncomeProjectForm";
-import { type Idea, type IncomeOverview, useLab } from "./lab";
+import { type Idea, type IncomeOverview, useLab } from "./labData";
 
 const starterIdeas: Idea[] = [
   { title: "Small business risk review", summary: "Offer a short interview and a written risk register. Start with controls the owner explicitly authorizes you to review." },

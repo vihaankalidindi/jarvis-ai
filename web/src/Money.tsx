@@ -5,7 +5,7 @@ import { MoneyImport } from "./MoneyImport";
 import { MoneyPlansPanel } from "./MoneyPlans";
 import {
   type MoneyReport, type Projection, type Scenario, finance, money, monthLabel, percent, scenarios, useMoney,
-} from "./money";
+} from "./moneyData";
 import { type RecordSource, day, instant, text } from "./planning";
 
 export function MoneySources({ sources }: { sources: RecordSource[] }) {

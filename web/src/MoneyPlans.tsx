@@ -2,8 +2,8 @@ import { Bell, BookOpen, PiggyBank, Target } from "lucide-react";
 import { useRef, useState } from "react";
 import { PlanForm, Section, SourceLine } from "./Briefing";
 import { ActionButton } from "./Career";
-import { optional, utcDate } from "./development";
-import { type Balance, type MoneyReminder, type MoneyWorkspace, type SavingsGoal, finance, money, reminderCategories } from "./money";
+import { optional, utcDate } from "./developmentData";
+import { type Balance, type MoneyReminder, type MoneyWorkspace, type SavingsGoal, finance, money, reminderCategories } from "./moneyData";
 import { day, instant, text } from "./planning";
 
 function GoalFields({ accounts, value }: { accounts: Balance[]; value?: SavingsGoal }) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { optional } from "./development";
+import { optional } from "./developmentData";
 import { DraftForm } from "./LabForm";
-import { type Idea, type IncomeOverview, type IncomeProject, type RankedProject, type Scores, rubricFields } from "./lab";
+import { type Idea, type IncomeOverview, type IncomeProject, type RankedProject, type Scores, rubricFields } from "./labData";
 import { text } from "./planning";
 
 export const stages: Record<string, string> = {
