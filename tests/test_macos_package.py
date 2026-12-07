@@ -4,8 +4,9 @@ import unittest
 import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from scripts.build_macos_pkg import check_payload
+from scripts.build_macos_pkg import check_payload, stage_app
 
 
 class MacPackageTests(unittest.TestCase):
@@ -33,3 +34,34 @@ class MacPackageTests(unittest.TestCase):
     def test_rejects_gzip_advertised_but_not_present_at_the_offset(self):
         with self.assertRaisesRegex(ValueError, "cannot read a gzip payload"):
             self.check_content("application/octet-stream", b"not gzip")
+
+    def test_installer_stages_the_product_app_with_dashboard_and_prebuilt_helper(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "README.md").write_text("Jarvis")
+            icon = root / "web/public/icons/jarvis-ai-1254.png"
+            icon.parent.mkdir(parents=True)
+            icon.write_bytes(b"icon fixture")
+            dashboard = root / "web/dist"
+            dashboard.mkdir()
+            (dashboard / "index.html").write_text("Jarvis dashboard")
+            app_binary = root / "app-binary"
+            bridge_binary = root / "bridge-binary"
+            icon_binary = root / "icon-binary"
+            app_binary.write_bytes(b"native app fixture")
+            bridge_binary.write_bytes(b"automation fixture")
+            icon_binary.write_bytes(b"icns fixture")
+            payload = root / "payload"
+            with patch("scripts.build_macos_pkg.ROOT", root):
+                identifier, version = stage_app(payload, app_binary=app_binary,
+                                                automation_binary=bridge_binary,
+                                                icon_binary=icon_binary)
+            app = payload / "Jarvis.app/Contents"
+            self.assertEqual((identifier, version), ("local.jarvis.app", "0.2.3"))
+            self.assertEqual((app / "MacOS/Jarvis").read_bytes(), b"native app fixture")
+            self.assertEqual((app / "Resources/jarvis/bin/jarvis-automation").read_bytes(),
+                             b"automation fixture")
+            self.assertTrue((app / "Resources/jarvis/web/dist/index.html").is_file())
+            self.assertEqual((app / "Resources/Jarvis.icns").read_bytes(), b"icns fixture")
+            self.assertTrue((app / "Resources/bootstrap.sh").stat().st_mode & 0o111)
+            self.assertFalse((payload / "Jarvis Setup.app").exists())

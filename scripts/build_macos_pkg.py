@@ -1,4 +1,4 @@
-"""Build the Apple silicon Jarvis Setup installer without bundling model weights."""
+"""Build the Apple silicon Jarvis app installer without bundling model weights."""
 
 import argparse
 import plistlib
@@ -13,22 +13,69 @@ from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "clients/macos/setup"
-APP_NAME = "Jarvis Setup.app"
-COMPONENT = "JarvisSetupComponent.pkg"
+APP = ROOT / "clients/macos/app"
+APP_NAME = "Jarvis.app"
+COMPONENT = "JarvisComponent.pkg"
 RUNTIME_FILES = {".py", ".swift", ".yml", ".md", ".plist", ".applescript"}
 
 
-def stage_app(payload: Path) -> tuple[str, str]:
+def compile_helper(source: Path, output: Path, *, info: Path | None = None) -> None:
+    if sys.platform != "darwin":
+        raise RuntimeError("Build this native Mac installer on macOS with Apple's Swift compiler.")
+    command = ["xcrun", "swiftc", "-swift-version", "5", "-parse-as-library", "-O",
+               "-target", "arm64-apple-macos14.0", str(source)]
+    if info is not None:
+        command += ["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker",
+                    "__info_plist", "-Xlinker", str(info)]
+    subprocess.run([*command, "-o", str(output)], check=True)
+
+
+def build_icon(source: Path, output: Path) -> None:
+    if sys.platform != "darwin":
+        raise RuntimeError("Build the Mac app icon on macOS with sips and iconutil.")
+    with TemporaryDirectory(prefix="jarvis-icon-") as temporary:
+        iconset = Path(temporary) / "Jarvis.iconset"
+        iconset.mkdir()
+        for points in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                size = points * scale
+                suffix = "@2x" if scale == 2 else ""
+                subprocess.run(["sips", "-s", "format", "png", "-z", str(size), str(size),
+                                str(source), "--out", str(iconset / f"icon_{points}x{points}{suffix}.png")],
+                               check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(output)], check=True)
+
+
+def stage_app(payload: Path, *, app_binary: Path | None = None,
+              automation_binary: Path | None = None,
+              icon_binary: Path | None = None) -> tuple[str, str]:
     contents = payload / APP_NAME / "Contents"
     sources = contents / "Resources" / "jarvis"
     sources.mkdir(parents=True)
-    executable = contents / "MacOS" / "JarvisSetup"
+    executable = contents / "MacOS" / "Jarvis"
     executable.parent.mkdir()
-    shutil.copyfile(SETUP / "JarvisSetup", executable)
+    if app_binary is None:
+        compile_helper(APP / "JarvisApp.swift", executable)
+    else:
+        shutil.copyfile(app_binary, executable)
     executable.chmod(0o755)
-    shutil.copyfile(SETUP / "Info.plist", contents / "Info.plist")
-    for name in ("Setup.js", "bootstrap.sh", "setup_worker.py"):
+    shutil.copyfile(APP / "Info.plist", contents / "Info.plist")
+    for name in ("bootstrap.sh", "setup_worker.py"):
         shutil.copyfile(SETUP / name, contents / "Resources" / name)
+    icon = ROOT / "web/public/icons/jarvis-ai-1254.png"
+    shutil.copyfile(icon, contents / "Resources" / "Jarvis.png")
+    if icon_binary is None:
+        build_icon(icon, contents / "Resources" / "Jarvis.icns")
+    else:
+        shutil.copyfile(icon_binary, contents / "Resources" / "Jarvis.icns")
+    bridge = sources / "bin" / "jarvis-automation"
+    bridge.parent.mkdir(parents=True)
+    if automation_binary is None:
+        compile_helper(ROOT / "clients/macos/AutomationBridge.swift", bridge,
+                       info=ROOT / "clients/macos/AutomationBridge-Info.plist")
+    else:
+        shutil.copyfile(automation_binary, bridge)
+    bridge.chmod(0o755)
     for file in (ROOT / "README.md", *sorted(ROOT.glob("requirements*.txt"))):
         shutil.copyfile(file, sources / file.name)
     for folder in ("core", "server", "clients", "docs", "scripts"):
@@ -53,15 +100,16 @@ def stage_app(payload: Path) -> tuple[str, str]:
     for path in payload.rglob("*"):
         if path.is_dir():
             path.chmod(0o755)
-        elif path != executable:
+        elif path not in (executable, bridge, contents / "Resources" / "bootstrap.sh"):
             path.chmod(0o644)
-    info = plistlib.loads((SETUP / "Info.plist").read_bytes())
+    (contents / "Resources" / "bootstrap.sh").chmod(0o755)
+    info = plistlib.loads((APP / "Info.plist").read_bytes())
     return info["CFBundleIdentifier"], info["CFBundleShortVersionString"]
 
 
 def distribution(target: Path, resources: Path, identifier: str, version: str) -> None:
     xml = Element("installer-gui-script", minSpecVersion="2")
-    SubElement(xml, "title").text = "Jarvis Setup"
+    SubElement(xml, "title").text = "Jarvis"
     SubElement(
         xml,
         "options",
@@ -78,7 +126,7 @@ def distribution(target: Path, resources: Path, identifier: str, version: str) -
     outline = SubElement(xml, "choices-outline")
     SubElement(outline, "line", choice=identifier)
     choice = SubElement(
-        xml, "choice", id=identifier, title="Jarvis Setup", visible="false", start_selected="true"
+        xml, "choice", id=identifier, title="Jarvis", visible="false", start_selected="true"
     )
     SubElement(choice, "pkg-ref", id=identifier)
     SubElement(
@@ -88,11 +136,11 @@ def distribution(target: Path, resources: Path, identifier: str, version: str) -
     resources.mkdir()
     (resources / "Welcome.html").write_text(
         """<!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Jarvis Setup</title>
-<h1>Install Jarvis Setup</h1>
-<p>After installation, open <strong>Jarvis Setup</strong> in Applications.</p>
-<p>Choose <strong>Set Up &amp; Start</strong> to prepare the local model, voice, and complete private dashboard. The first setup can download about 6 GB.</p>
-<p>Jarvis runs on this Mac. The setup app is for Apple silicon and macOS 14 or later.</p>
+<html lang="en"><meta charset="utf-8"><title>Jarvis</title>
+<h1>Install Jarvis</h1>
+<p>Open <strong>Jarvis</strong> in Applications after installation. Its dashboard opens in the Mac app, with voice and text, approvals, and local automations.</p>
+<p>First launch prepares free local models and speech files in your user account. This can download about 6 GB.</p>
+<p>Jarvis is for Apple silicon and macOS 14 or later.</p>
 </html>
 """,
         encoding="utf-8",
@@ -203,7 +251,7 @@ def main() -> None:
         payload = work / "payload"
         identifier, version = stage_app(payload)
         distribution(work / "Distribution", work / "Resources", identifier, version)
-        target = work / "Jarvis-Setup.pkg"
+        target = work / "Jarvis.pkg"
         if sys.platform == "darwin":
             apple_tools(payload, work, target, identifier, version)
         else:

@@ -32,17 +32,23 @@ jobs:
       - name: Build and inspect the unsigned Apple silicon installer
         run: |
           version="${GITHUB_REF_NAME#v}"
-          python -m scripts.build_macos_pkg "Jarvis-Setup-${version}.pkg"
-          pkgutil --expand "Jarvis-Setup-${version}.pkg" "$RUNNER_TEMP/expanded"
-          shasum -a 256 "Jarvis-Setup-${version}.pkg" > "Jarvis-Setup-${version}.pkg.sha256"
+          python -m scripts.build_macos_pkg "Jarvis-${version}.pkg"
+          pkgutil --expand-full "Jarvis-${version}.pkg" "$RUNNER_TEMP/expanded"
+          app="$(find "$RUNNER_TEMP/expanded" -name Jarvis.app -type d -print -quit)"
+          test -n "$app"
+          test -x "$app/Contents/MacOS/Jarvis"
+          test -x "$app/Contents/Resources/jarvis/bin/jarvis-automation"
+          test -f "$app/Contents/Resources/jarvis/web/dist/index.html"
+          file "$app/Contents/MacOS/Jarvis" | grep arm64
+          shasum -a 256 "Jarvis-${version}.pkg" > "Jarvis-${version}.pkg.sha256"
       - name: Publish as a prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "Jarvis-Setup-${version}.pkg" "Jarvis-Setup-${version}.pkg.sha256" --clobber
+            gh release upload "$GITHUB_REF_NAME" "Jarvis-${version}.pkg" "Jarvis-${version}.pkg.sha256" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "Jarvis-Setup-${version}.pkg" "Jarvis-Setup-${version}.pkg.sha256" \
+            gh release create "$GITHUB_REF_NAME" "Jarvis-${version}.pkg" "Jarvis-${version}.pkg.sha256" \
               --verify-tag --prerelease --title "Jarvis ${version} Alpha" --notes-file docs/RELEASE_NOTES.md
           fi

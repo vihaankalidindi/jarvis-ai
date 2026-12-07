@@ -2,6 +2,7 @@ import base64
 import binascii
 import asyncio
 import json
+import os
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import datetime
@@ -498,6 +499,7 @@ def create_app(
                 "voice_ready": voice_assets,
                 "bridge_ready": bridge is not None,
                 "tailnet_configured": tailnet is not None,
+                "packaged_app": os.environ.get("JARVIS_SETUP_APP") == "1",
             }
 
     if toolbox is not None and web_store is not None and goals is not None and capture is not None:

@@ -1,8 +1,14 @@
-# Jarvis 0.2.2 Alpha: full Mac setup
+# Jarvis 0.2.3 Alpha: full Mac setup
 
-This is an **alpha** build. The `Jarvis Setup.pkg` now bundles the complete private dashboard, a local British voice, memory search, and approved Mac Calendar and Reminders automation. The source setup below also supports Muse Bridge and Organizer data imports. Run Jarvis on the M4 Pro Mac first. Native iPhone and Watch builds and OS permissions need checks on your own devices.
+This is an **alpha** build. `Jarvis-0.2.3.pkg` installs **Jarvis.app**, with the complete private dashboard, local British voice, memory search, and prebuilt Mac Calendar and Reminders helper. Open Jarvis from Applications; first-run progress and the login key appear in its window. The source setup below also supports Muse Bridge and Organizer data imports. Run Jarvis on the M4 Pro Mac first. Native iPhone and Watch builds and OS permissions need checks on your own devices.
 
-## Install and start
+## Install the Mac app
+
+Download `Jarvis-0.2.3.pkg` from the [0.2.3 Alpha release](https://github.com/vihaankalidindi/jarvis-ai/releases/tag/v0.2.3). Install it, then open **Jarvis** from Applications. First launch downloads missing local runtime, model, and speech files. Add the displayed login key to an authenticator, choose **Open Jarvis**, and sign in with its six-digit code. Voice is the initial Chat mode. Allow microphone access and choose **Start listening** to speak. The menu bar icon offers the knowledge folder picker, login key, and logs. Quit Jarvis from that icon when you want to stop its local services.
+
+The package is unsigned; macOS may require **System Settings → Privacy & Security → Open Anyway**. The package is Apple silicon only. The source setup below is for advanced integrations and development.
+
+## Advanced source setup
 
 From the Jarvis repository on the Mac:
 

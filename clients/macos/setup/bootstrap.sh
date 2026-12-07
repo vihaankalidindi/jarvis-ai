@@ -58,5 +58,6 @@ if [ ! -x "$python" ]; then
 fi
 
 unset PYTHONPATH PYTHONHOME
+export PYTHONPATH="$resources/jarvis"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
 exec "$python" "$resources/setup_worker.py" "$support" "$session" "$operation"

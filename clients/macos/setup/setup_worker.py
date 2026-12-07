@@ -1,4 +1,4 @@
-"""Install the user-scoped runtime and supervise the local processes for the setup app."""
+"""Install the user-scoped runtime and supervise the native Jarvis app's local services."""
 
 import base64
 import hashlib
@@ -165,6 +165,10 @@ class Runtime:
         )
 
     def install_apple_bridge(self) -> None:
+        bundled = self.source / "bin" / "jarvis-automation"
+        if bundled.is_file() and os.access(bundled, os.X_OK):
+            self.env["JARVIS_APPLE_BRIDGE"] = str(bundled)
+            return
         compiler = shutil.which("swiftc")
         if compiler is None:
             self.status("Install Apple's Command Line Tools to enable Calendar and Reminders")

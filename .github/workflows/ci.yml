@@ -79,3 +79,32 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm test
+
+  mac-app-package:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the installed Mac app
+        run: |
+          python -m scripts.check_web_names
+          npm --prefix web ci
+          npm --prefix web run build
+          python -m scripts.build_macos_pkg Jarvis-ci.pkg
+          pkgutil --expand-full Jarvis-ci.pkg "$RUNNER_TEMP/expanded"
+          app="$(find "$RUNNER_TEMP/expanded" -name Jarvis.app -type d -print -quit)"
+          test -n "$app"
+          test -x "$app/Contents/MacOS/Jarvis"
+          test -x "$app/Contents/Resources/jarvis/bin/jarvis-automation"
+          test -f "$app/Contents/Resources/jarvis/web/dist/index.html"
+          file "$app/Contents/MacOS/Jarvis" | grep arm64
