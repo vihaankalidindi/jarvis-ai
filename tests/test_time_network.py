@@ -84,7 +84,10 @@ def sample(now):
 
 
 def test_focus_avoids_imported_class_and_reads_coursework(tmp_path):
-    now = datetime.now(timezone.utc).replace(hour=8)
+    current = datetime.now(timezone.utc)
+    now = current.replace(hour=8, minute=0, second=0, microsecond=0)
+    if now > current:
+        now -= timedelta(days=1)
     store = Store(tmp_path / "jarvis.sqlite3")
     bridge = BridgeStore(store, b"\x17" * 32)
     grant = bridge.authorize(

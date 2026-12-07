@@ -6,12 +6,12 @@ import binascii
 import json
 from contextlib import aclosing
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 
 from core.briefing import Briefing, build_briefing
 from core.capture import (
@@ -30,6 +30,7 @@ from core.federation.source import Source
 from core.goals import (
     Action,
     ActionDraft,
+    ActionEdit,
     ActionUpdate,
     Decision,
     DecisionDraft,
@@ -78,6 +79,19 @@ class SearchTool(Search, Args):
 
 class ReviewTool(ReviewPeriod, Args):
     pass
+
+
+class ActionStatusTool(Args):
+    id: int = Field(strict=True, ge=1)
+    status: Literal["open", "done", "cut"]
+
+
+class ActionCreateTool(ActionDraft, Args):
+    pass
+
+
+class ActionEditTool(ActionEdit, Args):
+    id: int = Field(strict=True, ge=1)
 
 
 def source_summary(source: Source) -> dict[str, str | int | bool]:
@@ -337,8 +351,62 @@ def install_planning(
         await asyncio.to_thread(record, request, "capture_transcribe", "Transcribed audio locally")
         return {"text": text[:4000]}
 
+    def preview_action_status(args: ActionStatusTool) -> str:
+        action = next((item for item in goals.actions() if item.id == args.id), None)
+        if action is None:
+            raise PlanningError("The action was not found.")
+        return f"Mark plan action {action.title!r} (#{args.id}) as {args.status}"
+
+    def update_action_for_agent(args: ActionStatusTool) -> str:
+        goals.update_action("agent", args.id, ActionUpdate(status=args.status), now())
+        return f"Updated plan action #{args.id} to {args.status}."
+
+    def preview_action_edit(args: ActionEditTool) -> str:
+        action = next((item for item in goals.actions() if item.id == args.id), None)
+        if action is None:
+            raise PlanningError("The action was not found.")
+        changes = args.model_dump(exclude_none=True, exclude={"id"}, mode="json")
+        return (
+            f"Edit plan action {action.title!r} (#{args.id}): {json.dumps(changes, sort_keys=True)}"
+        )
+
+    def edit_action_for_agent(args: ActionEditTool) -> str:
+        goals.edit_action(
+            "agent", args.id, ActionEdit.model_validate(args.model_dump(exclude={"id"})), now()
+        )
+        return f"Edited plan action #{args.id}."
+
     toolbox.tools.update(
         {
+            "planning_actions": Tool(
+                "Read the owner's current local actions with identifiers and status before proposing changes.",
+                Args,
+                lambda _: json.dumps(
+                    [action.model_dump(mode="json") for action in goals.actions()[:30]]
+                ),
+                Permission.READ,
+            ),
+            "planning_action_create": Tool(
+                "Propose a new action in the owner's local plan. Requires individual approval.",
+                ActionCreateTool,
+                lambda args: f"Created action {goals.create_action('agent', ActionDraft.model_validate(args.model_dump()), now())}.",
+                Permission.ACT,
+                lambda args: f"Create plan action: {args.model_dump_json()}",
+            ),
+            "planning_action_status": Tool(
+                "Propose marking an existing action open, done, or cut. Requires individual approval.",
+                ActionStatusTool,
+                lambda args: update_action_for_agent(args),
+                Permission.ACT,
+                lambda args: preview_action_status(args),
+            ),
+            "planning_action_edit": Tool(
+                "Propose editing the title, details, due date, impact, or duration of an existing action. Requires individual approval.",
+                ActionEditTool,
+                lambda args: edit_action_for_agent(args),
+                Permission.ACT,
+                lambda args: preview_action_edit(args),
+            ),
             "planning_today": Tool(
                 "Read today's goal actions, calendar, deadlines, learning task, news, and freshness.",
                 Args,

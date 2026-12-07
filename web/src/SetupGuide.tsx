@@ -37,7 +37,7 @@ export function SetupGuide() {
       </div>}
       {step === 1 && <div className="setup-detail">
         <h3>2. Local voice</h3>
-        <p>{data.voice_ready ? "Whisper and Piper files are present." : "Install local Whisper and Piper files on the Mac server."} Voice starts from Chat after you grant browser microphone access.</p>
+        <p>{data.voice_ready ? "Whisper and the British Kokoro voice are ready." : "Install local Whisper and Kokoro files on the Mac server."} Voice starts from Chat after you grant browser microphone access.</p>
         <pre>uv sync --locked --extra memory --extra bridge --extra planning --extra voice</pre>
         <pre>uv run --no-sync python -m scripts.install_voice data/voice</pre>
         <p>Restart Jarvis with <code>JARVIS_VOICE_DIR="$PWD/data/voice"</code>. Listening requires a secure browser context and the page open in the foreground.</p>

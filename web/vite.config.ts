@@ -14,7 +14,7 @@ export default defineConfig({
       enforce: "post",
       generateBundle(_, bundle) {
         const files = [
-          "/", "/manifest.webmanifest", "/icons/jarvis-192.png", "/icons/jarvis-512.png",
+          "/", "/manifest.webmanifest", "/icons/jarvis-ai-1254.png",
           ...Object.keys(bundle).filter((name) => name.startsWith("assets/")).map((name) => "/" + name),
         ];
         const version = createHash("sha256").update(worker).update(files.join("\n")).digest("hex").slice(0, 12);

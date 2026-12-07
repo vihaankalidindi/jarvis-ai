@@ -41,6 +41,7 @@ class LocalSpeech:
         self.directory = directory
         self._whisper = None
         self._piper = {}
+        self._kokoro = None
         self._lock = asyncio.Lock()
 
     @classmethod
@@ -70,6 +71,30 @@ class LocalSpeech:
 
     def _synthesize(self, text: str, voice_name: str) -> bytes:
         disable_onnx_telemetry()
+        if voice_name == "jarvis":
+            model = self.directory / "kokoro-v1.0.int8.onnx"
+            voices = self.directory / "voices-v1.0.bin"
+            if not model.is_file() or not voices.is_file():
+                raise FileNotFoundError(
+                    "Install the local Kokoro voice with scripts.install_voice first."
+                )
+            if self._kokoro is None:
+                from kokoro_onnx import Kokoro
+
+                self._kokoro = Kokoro(str(model), str(voices))
+            samples, sample_rate = self._kokoro.create(
+                text, voice="bm_george", speed=0.94, lang="en-gb"
+            )
+            import numpy as np
+
+            pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2")
+            output = io.BytesIO()
+            with wave.open(output, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(sample_rate)
+                wav.writeframes(pcm.tobytes())
+            return output.getvalue()
         from piper import PiperVoice
 
         name = "amy" if voice_name == "amy" and (self.directory / "amy.onnx").is_file() else "voice"
@@ -80,7 +105,7 @@ class LocalSpeech:
             self._piper[name].synthesize_wav(text, wav)
         return output.getvalue()
 
-    async def synthesize(self, text: str, voice_name: str = "lessac") -> bytes:
+    async def synthesize(self, text: str, voice_name: str = "jarvis") -> bytes:
         async with self._lock:
             return await asyncio.to_thread(self._synthesize, text, voice_name)
 
@@ -201,7 +226,7 @@ async def run_voice(
     speech: Speech,
     answer: Callable[[str], AsyncIterator[str]],
     *,
-    voice_name: str = "lessac",
+    voice_name: str = "jarvis",
     authorized: Callable[[], Awaitable[bool]] | None = None,
 ) -> None:
     await socket.accept()

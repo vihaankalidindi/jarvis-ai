@@ -1,6 +1,6 @@
-# Jarvis 0.2.0 Alpha: full Mac setup
+# Jarvis 0.2.1 Alpha: full Mac setup
 
-This is an **alpha** source build. The `Jarvis Setup.pkg` starts the original local voice and text assistant. The full chief-of-staff dashboard, Muse Bridge, and Organizer use the source setup below. Run Jarvis on the M4 Pro Mac first. Native iPhone and Watch builds and OS permissions need checks on your own devices.
+This is an **alpha** build. The `Jarvis Setup.pkg` now bundles the complete private dashboard, a local British voice, memory search, and approved Mac Calendar and Reminders automation. The source setup below also supports Muse Bridge and Organizer data imports. Run Jarvis on the M4 Pro Mac first. Native iPhone and Watch builds and OS permissions need checks on your own devices.
 
 ## Install and start
 

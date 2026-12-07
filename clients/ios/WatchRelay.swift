@@ -66,7 +66,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
             case "open":
                 close()
                 pausePhoneListening?()
-                let connection = try api.voice(intent: intent, voiceName: defaults.string(forKey: "jarvis.voice") ?? "lessac")
+                let connection = try api.voice(intent: intent, voiceName: defaults.string(forKey: "jarvis.voice") ?? "jarvis")
                 socket = connection
                 let immediate = packet["immediate"] as? Bool == true
                 receiveTask = Task {

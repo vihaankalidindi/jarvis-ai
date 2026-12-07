@@ -19,6 +19,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the bundled dashboard
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
       - name: Build and inspect the unsigned Apple silicon installer
         run: |
           version="${GITHUB_REF_NAME#v}"

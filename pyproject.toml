@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-ai"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local-first personal assistant and chief-of-staff foundation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -17,6 +17,7 @@ memory = ["sqlite-vec==0.1.6"]
 planning = ["APScheduler==3.11.3"]
 voice = [
     "faster-whisper==1.2.1",
+    "kokoro-onnx==0.6.1",
     "piper-tts==1.8.0",
     "sounddevice==0.5.6",
 ]

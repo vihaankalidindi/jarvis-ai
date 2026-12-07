@@ -1,0 +1,87 @@
+/* The private Jarvis console uses the approved AI orb and a unified dark palette. */
+:root {
+  color-scheme: dark;
+  color: #e5f3ff;
+  background: #07121f;
+  --page: #07121f;
+  --surface: #101f30;
+  --ink: #e5f3ff;
+  --muted: #9bb1c4;
+  --brand: #67ceff;
+  --border: #28445c;
+  --rail: #091827;
+  --accent: #67ceff;
+}
+body { background: radial-gradient(circle at 74% -8%, #123653 0, #07121f 45%); }
+button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible,
+select:focus-visible, summary:focus-visible { outline-color: #67ceff; }
+.workspace { background: transparent; }
+.sidebar { background: linear-gradient(180deg, #0b2135, #081522 55%); border-right: 1px solid #24425b; }
+.sidebar nav button { color: #a6bed0; }
+.sidebar nav button:hover { background: #17344a; color: #f2faff; }
+.sidebar nav button.active { background: #153c57; color: #a6e9ff; box-shadow: inset 2px 0 #67ceff; }
+.sidebar-session { color: #91b6cc; }
+.sidebar-brand { padding-bottom: 42px; }
+.brand { color: #eaf7ff; letter-spacing: -.045em; }
+.brand img { box-shadow: 0 0 22px #35bdff4d; border-radius: 50%; object-fit: cover; }
+.toolbar { margin-bottom: 26px; }
+.toolbar-title { display: grid; gap: 4px; }
+.eyebrow, .chat-eyebrow { color: #6fcfff; font-size: 10px; font-weight: 720; letter-spacing: .16em; }
+.toolbar h1 { font-size: clamp(25px, 2.5vw, 36px); color: #f0f9ff; }
+.connection { color: #a4becd; }
+.connection i.connected { background: #66d4fa; box-shadow: 0 0 0 3px #1b5267; }
+.panel { background: linear-gradient(155deg, #12263a, #0d1d2c 70%); border-color: #29475e; box-shadow: 0 12px 32px #01081155; }
+.chat-panel { border-radius: 23px; }
+.chat-feed { background: radial-gradient(ellipse at 50% 35%, #102a45 0, transparent 55%); }
+.chat-empty { gap: 16px; }
+.chat-empty h2 { color: #f1f9ff; max-width: 19em; }
+.chat-glyph { width: clamp(120px, 17vw, 210px); height: clamp(120px, 17vw, 210px); border: 0; border-radius: 50%; background: #0c2036; box-shadow: 0 0 0 1px #26557b, 0 0 65px #1789d044; overflow: hidden; }
+.chat-glyph img { width: 100%; height: 100%; object-fit: cover; }
+.chat-mode button[aria-pressed="true"] { background: #17415d; color: #a4e9ff; }
+.voice-assistant { background: #102f47; border-color: #2e6682; }
+.voice-controls select, .composer-actions select { background: #10263a; border-color: #34536a; color: #e5f3ff; }
+.composer { background: #10283b; border-color: #355671; }
+.composer:focus-within { border-color: #67ceff; box-shadow: 0 0 0 2px #67ceff20; }
+.composer textarea { background: transparent; color: #f0f9ff; }
+textarea::placeholder, input::placeholder { color: #9eb5c7; }
+.user .message-content { background: #19415a; }
+.assistant-symbol { background: #16415c; color: #9bdeff; }
+.suggestions button, .button.secondary, .logout { background: #15334a; color: #d2ebfa; border-color: #34566f; }
+.suggestions button:hover, .button.secondary:hover:not(:disabled), .icon-button:hover { background: #1d4b69; }
+.button.primary, .send-button { background: #2b8cbb; color: #f4fcff; }
+.button.primary:hover:not(:disabled), .send-button:hover:not(:disabled) { background: #41a7d4; }
+.approval-card, .task-review { background: #302b26; border-color: #96794c; }
+.approval-card h3, .plan-warning, .plan-aging { color: #f3d397; }
+.capture-icon, .reminder-icon, .plan-icon, .rank { background: #173d57; color: #9fdefb; }
+.capture-panel textarea, .sign-in-card input, .source-form select, .source-form textarea,
+.plan-form input:not([type="checkbox"]), .plan-form textarea, .plan-form select,
+.plan-editor select, .plan-filter input, .plan-filter select, .lab-field select {
+  background: #10283b; border-color: #34536a; color: #e5f3ff;
+}
+.attached, .setup-steps button, .setup-detail pre, .source-preview, .plan-tabs,
+.plan-editor, .development-draft, .keyword-report, .study-card, .lab-analysis,
+.lab-metrics > div, .organize-context { background: #142f45; color: #d9edfa; border-color: #34536a; }
+.source-status, .lab-tag { background: #19415a; color: #9cddfa; }
+.source-status.paused, .source-status.stale, .source-status.missing,
+.source-status.pending, .source-status.aging, .plan-warning, .plan-aging { background: #40372a; color: #f3d397; }
+.briefing-banner, .money-primary { background: radial-gradient(circle at 90% 0, #174d73, #0c2943 70%); color: #f0f9ff; border-color: #346383; }
+.briefing-caption, .briefing-time, .money-primary > span, .money-primary .plan-source,
+.money-primary .plan-source a { color: #b9d9eb; }
+.plan-source a, .plan-expand summary, .money-references a, .agenda-time,
+.development-nav button[aria-pressed="true"] { color: #77d5ff; }
+.plan-form label, .plan-editor > label, .plan-filter label, .check-field,
+.plan-form label.check-field, .source-form label, .plan-health,
+.development-stats span, .lab-score { color: #aec8d8; }
+.sign-in { background: radial-gradient(ellipse at 50% 25%, #123d5c, #07121f 65%); }
+.sign-in-card { width: min(100%, 430px); padding: 35px; }
+.sign-in-card .brand img { width: 52px; height: 52px; }
+.error { color: #ffab9c; }
+@media (max-width: 740px) {
+  .sidebar { border-right: 0; border-top: 1px solid #2b516d; background: #091b2bf5; }
+  .sidebar nav { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+  .sidebar nav button { flex: 0 0 72px; min-width: 72px; font-size: 11px; scroll-snap-align: start; }
+  .toolbar-title { display: none; }
+  .chat-panel { border-radius: 18px; }
+  .chat-glyph { width: 104px; height: 104px; }
+}

@@ -73,6 +73,8 @@ function refresh() {
     ui.listen.setEnabled(ready && !testing);
     ui.listen.setTitle(listening ? 'Stop Listening' : 'Start Listening');
     ui.test.setEnabled(ready && !listening && !testing);
+    ui.open.setEnabled(ready);
+    ui.key.setEnabled(Boolean(read(state.session + '/authenticator-key').trim()));
     setProgress((active && !ready) || testing);
 
     let log = read(state.session + '/' + state.activeLog);
@@ -132,6 +134,37 @@ ObjC.registerSubclass({
         'test:': {types: ['void', ['id']], implementation: action(function () {
             state.test = launch('test', 'test.log');
         })},
+        'open:': {types: ['void', ['id']], implementation: action(function () {
+            const port = read(state.session + '/ready').trim();
+            if (!/^\d+$/.test(port)) throw new Error('Start Jarvis first.');
+            $.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString('http://127.0.0.1:' + port));
+        })},
+        'key:': {types: ['void', ['id']], implementation: action(function () {
+            const secret = read(state.session + '/authenticator-key').trim();
+            if (!secret) throw new Error('A new setup key is available only after first enrollment.');
+            const alert = $.NSAlert.alloc.init;
+            alert.setMessageText('Jarvis sign-in key');
+            alert.setInformativeText('Add this key to Apple Passwords or your authenticator, then use its six-digit code to sign in. Keep the key private.\n\n' + secret);
+            alert.addButtonWithTitle('Done');
+            alert.runModal;
+        })},
+        'knowledge:': {types: ['void', ['id']], implementation: action(function () {
+            const panel = $.NSOpenPanel.openPanel;
+            panel.setCanChooseDirectories(true);
+            panel.setCanChooseFiles(false);
+            panel.setAllowsMultipleSelection(false);
+            panel.setMessage('Choose one folder Jarvis may read for local answers.');
+            if (panel.runModal !== 1) return;
+            const selected = ObjC.unwrap(panel.URL.path);
+            if (!files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(
+                state.support, true, $({NSFilePosixPermissions: 448}), null,
+            )) throw new Error('Could not save the approved folder.');
+            const target = state.support + '/knowledge-folder';
+            if (!$.NSString.stringWithString(selected).writeToFileAtomicallyEncodingError(
+                target, true, $.NSUTF8StringEncoding, null,
+            )) throw new Error('Could not save the approved folder.');
+            ui.status.setStringValue('Folder approved for reads. Restart Jarvis to apply.');
+        })},
         'logs:': {types: ['void', ['id']], implementation: action(function () {
             $.NSWorkspace.sharedWorkspace.openURL($.NSURL.fileURLWithPath(state.session));
         })},
@@ -178,7 +211,7 @@ function run(argv) {
     const content = window.contentView;
 
     content.addSubview(label('Set up Jarvis', $.NSMakeRect(24, 401, 608, 34), 28, false, true));
-    content.addSubview(label('Install the local models and start the voice assistant.', $.NSMakeRect(25, 372, 607, 22), 14, true, false));
+    content.addSubview(label('Install the complete local assistant, private workspace, and voice.', $.NSMakeRect(25, 372, 607, 22), 14, true, false));
     content.addSubview(label('The first setup can download about 6 GB.', $.NSMakeRect(25, 349, 607, 20), 13, true, false));
     ui.start = button('Set Up & Start', $.NSMakeRect(23, 298, 151, 32), controller, 'start:');
     ui.start.setKeyEquivalent('\r');
@@ -188,14 +221,18 @@ function run(argv) {
     [ui.stop, ui.listen, ui.test].forEach(control => control.setEnabled(false));
     [ui.start, ui.stop, ui.listen, ui.test].forEach(control => content.addSubview(control));
 
-    ui.status = label('Ready to set up', $.NSMakeRect(25, 253, 605, 24), 14, false, true);
+    ui.open = button('Open Jarvis', $.NSMakeRect(23, 267, 151, 30), controller, 'open:');
+    ui.key = button('Show Login Key', $.NSMakeRect(179, 267, 151, 30), controller, 'key:');
+    [ui.open, ui.key].forEach(control => { control.setEnabled(false); content.addSubview(control); });
+
+    ui.status = label('Ready to set up', $.NSMakeRect(25, 238, 605, 24), 14, false, true);
     content.addSubview(ui.status);
-    ui.progress = $.NSProgressIndicator.alloc.initWithFrame($.NSMakeRect(25, 234, 606, 12));
+    ui.progress = $.NSProgressIndicator.alloc.initWithFrame($.NSMakeRect(25, 222, 606, 12));
     ui.progress.setIndeterminate(true);
     ui.progress.setHidden(true);
     content.addSubview(ui.progress);
 
-    const scroll = $.NSScrollView.alloc.initWithFrame($.NSMakeRect(25, 62, 606, 158));
+    const scroll = $.NSScrollView.alloc.initWithFrame($.NSMakeRect(25, 62, 606, 149));
     scroll.setHasVerticalScroller(true);
     scroll.setBorderType(1);
     ui.activity = $.NSTextView.alloc.initWithFrame($.NSMakeRect(0, 0, 600, 158));
@@ -213,6 +250,7 @@ function run(argv) {
     ui.logs.setEnabled(false);
     content.addSubview(ui.logs);
     content.addSubview(button('Setup Guide', $.NSMakeRect(139, 16, 111, 30), controller, 'guide:'));
+    content.addSubview(button('Choose Knowledge Folder', $.NSMakeRect(255, 16, 186, 30), controller, 'knowledge:'));
 
     const timer = $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(.6, controller, 'tick:', null, true);
     window.center;

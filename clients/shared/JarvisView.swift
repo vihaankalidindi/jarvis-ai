@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct JarvisSettings: View {
     @AppStorage("jarvis.server") private var address = jarvisDefaultAddress
     @AppStorage("jarvis.intent") private var intent = "auto"
-    @AppStorage("jarvis.voice") private var voice = "lessac"
+    @AppStorage("jarvis.voice") private var voice = "jarvis"
 
     var body: some View {
         Form {
@@ -17,6 +17,7 @@ struct JarvisSettings: View {
                 Text("Vision").tag("vision")
             }
             Picker("Voice", selection: $voice) {
+                Text("Jarvis · British").tag("jarvis")
                 Text("Lessac").tag("lessac")
                 Text("Amy").tag("amy")
             }
@@ -29,7 +30,7 @@ struct JarvisView: View {
     @ObservedObject var model: JarvisModel
     @AppStorage("jarvis.server") private var address = jarvisDefaultAddress
     @AppStorage("jarvis.intent") private var intent = "auto"
-    @AppStorage("jarvis.voice") private var voice = "lessac"
+    @AppStorage("jarvis.voice") private var voice = "jarvis"
     @State private var allowCloud = false
     @State private var settings = false
     @State private var approvalAlert: JarvisApproval?

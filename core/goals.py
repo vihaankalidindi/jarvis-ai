@@ -87,6 +87,26 @@ class ActionUpdate(Contract):
     status: Status
 
 
+class ActionEdit(Contract):
+    title: Label | None = None
+    details: Summary | None = None
+    due_on: date | None = None
+    clear_due: StrictBool = False
+    impact: Annotated[int, Field(strict=True, ge=1, le=5)] | None = None
+    minutes: Annotated[int, Field(strict=True, ge=5, le=480)] | None = None
+
+    @model_validator(mode="after")
+    def has_change(self) -> Self:
+        if self.clear_due and self.due_on is not None:
+            raise ValueError("Choose a due date or clear it, not both.")
+        if not self.clear_due and all(
+            getattr(self, name) is None
+            for name in ("title", "details", "due_on", "impact", "minutes")
+        ):
+            raise ValueError("Choose at least one action field to change.")
+        return self
+
+
 class Action(ActionDraft):
     id: Key
     status: Status
@@ -350,6 +370,21 @@ class Goals:
                 (identifier, now.timestamp(), value.status),
             )
             self.record(db, owner, "action_status", identifier)
+
+    def edit_action(self, owner: str, identifier: int, value: ActionEdit, now: datetime) -> None:
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM plan_actions WHERE id=?", (identifier,)).fetchone():
+                raise PlanningError("The action was not found.")
+            changes = value.model_dump(exclude_none=True, exclude={"clear_due"}, mode="json")
+            if value.clear_due:
+                changes["due_on"] = None
+            assignments = ",".join(f"{name}=?" for name in changes)
+            db.execute(
+                f"UPDATE plan_actions SET {assignments},updated=? WHERE id=?",
+                (*changes.values(), now.timestamp(), identifier),
+            )
+            self.record(db, owner, "action_edited", identifier)
 
     def review(self, value: ReviewPeriod, now: datetime) -> Review:
         start, end = period(value.day or now.date(), value.cadence)

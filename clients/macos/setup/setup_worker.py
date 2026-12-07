@@ -1,5 +1,6 @@
 """Install the user-scoped runtime and supervise the local processes for the setup app."""
 
+import base64
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 MODEL = "qwen3:8b"
+EMBED_MODEL = "nomic-embed-text"
 OLLAMA_DOWNLOAD = "https://github.com/ollama/ollama/releases/download/v0.40.19/ollama-darwin.tgz"
 OLLAMA_SHA256 = "c335802128e9ac33fc0599fa9da661c3d44fbe0dc0176bb6a2f4134386205942"
 LOCAL_HTTP = build_opener(ProxyHandler({}))
@@ -62,6 +64,7 @@ class Runtime:
         digest.update(sys.version.encode())
         for name in ("requirements.txt", "requirements-voice.txt"):
             digest.update((source / name).read_bytes())
+        digest.update((source / "requirements-package.txt").read_bytes())
         self.venv = support / "runtime" / f"venv-{digest.hexdigest()[:12]}"
         self.python = self.venv / "bin" / "python"
         self.children = []
@@ -73,18 +76,28 @@ class Runtime:
             "JARVIS_SETUP_APP": "1",
             "JARVIS_DATA_DIR": str(support / "data"),
             "JARVIS_VOICE_DIR": str(support / "voice"),
+            "JARVIS_DASHBOARD": "1",
+            "JARVIS_MEMORY": "1",
+            "JARVIS_ALLOW_FREE_CLOUD": "0",
             "OLLAMA_NO_CLOUD": "1",
             "OLLAMA_NOPRUNE": "1",
             "OLLAMA_NUM_PARALLEL": "1",
             "TERM": "dumb",
         }
+        knowledge = support / "knowledge-folder"
+        if knowledge.is_file():
+            folder = Path(knowledge.read_text(encoding="utf-8").strip()).expanduser()
+            if folder.is_dir():
+                self.env["JARVIS_FILE_ROOTS"] = str(folder.resolve())
 
     def status(self, message: str) -> None:
         write_file(self.session / "status", message)
         print(message, flush=True)
 
     def spawn(self, argv, *, log=None) -> subprocess.Popen:
-        process = subprocess.Popen(argv, cwd=self.source, env=self.env, stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(
+            argv, cwd=self.source, env=self.env, stdout=log, stderr=subprocess.STDOUT
+        )
         self.children.append(process)
         return process
 
@@ -109,31 +122,89 @@ class Runtime:
         if marker.is_file() and self.python.is_file():
             return
         self.status("Installing Jarvis and speech dependencies")
-        self.run([sys.executable, "-m", "venv", str(self.venv)], "Could not prepare the Python environment.")
+        self.run(
+            [sys.executable, "-m", "venv", str(self.venv)],
+            "Could not prepare the Python environment.",
+        )
         self.env["PIP_CONFIG_FILE"] = os.devnull
-        self.run([
-            self.python, "-m", "pip", "--disable-pip-version-check", "install", "--no-cache-dir",
-            "--index-url", "https://pypi.org/simple", "--no-input", "--only-binary=:all:",
-            "-r", "requirements.txt", "-r", "requirements-voice.txt",
-        ], "Could not install the Python packages. See the setup log for details.")
+        self.run(
+            [
+                self.python,
+                "-m",
+                "pip",
+                "--disable-pip-version-check",
+                "install",
+                "--no-cache-dir",
+                "--index-url",
+                "https://pypi.org/simple",
+                "--no-input",
+                "--only-binary=:all:",
+                "-r",
+                "requirements.txt",
+                "-r",
+                "requirements-voice.txt",
+                "-r",
+                "requirements-package.txt",
+            ],
+            "Could not install the Python packages. See the setup log for details.",
+        )
         marker.touch()
 
     def install_voice(self) -> None:
         certificate = subprocess.check_output(
             [self.python, "-c", "import certifi; print(certifi.where())"],
-            cwd=self.source, env=self.env, text=True,
+            cwd=self.source,
+            env=self.env,
+            text=True,
         ).strip()
         self.env["SSL_CERT_FILE"] = certificate
         self.status("Checking local speech models")
-        self.run([self.python, "-m", "scripts.install_voice", self.env["JARVIS_VOICE_DIR"]],
-                 "Could not download the local speech models. Choose Set Up & Start to retry.")
+        self.run(
+            [self.python, "-m", "scripts.install_voice", self.env["JARVIS_VOICE_DIR"]],
+            "Could not download the local speech models. Choose Set Up & Start to retry.",
+        )
+
+    def install_apple_bridge(self) -> None:
+        compiler = shutil.which("swiftc")
+        if compiler is None:
+            self.status("Install Apple's Command Line Tools to enable Calendar and Reminders")
+            return
+        bridge = self.support / "runtime" / "jarvis-automation"
+        if not bridge.is_file():
+            self.status("Preparing approved Mac automations")
+            self.run(
+                [
+                    compiler,
+                    "-swift-version",
+                    "5",
+                    "-parse-as-library",
+                    "-target",
+                    "arm64-apple-macos14.0",
+                    "clients/macos/AutomationBridge.swift",
+                    "-Xlinker",
+                    "-sectcreate",
+                    "-Xlinker",
+                    "__TEXT",
+                    "-Xlinker",
+                    "__info_plist",
+                    "-Xlinker",
+                    "clients/macos/AutomationBridge-Info.plist",
+                    "-o",
+                    str(bridge),
+                ],
+                "Could not build Mac automation. Install Xcode Command Line Tools, then retry.",
+            )
+        self.env["JARVIS_APPLE_BRIDGE"] = str(bridge)
 
     def ollama(self) -> Path:
         directory = self.support / "runtime" / "ollama-0.40.19"
-        for path in (Path("/Applications/Ollama.app/Contents/Resources/ollama"),
-                     Path.home() / "Applications/Ollama.app/Contents/Resources/ollama",
-                     Path("/opt/homebrew/bin/ollama"), Path("/usr/local/bin/ollama"),
-                     *directory.rglob("ollama")):
+        for path in (
+            Path("/Applications/Ollama.app/Contents/Resources/ollama"),
+            Path.home() / "Applications/Ollama.app/Contents/Resources/ollama",
+            Path("/opt/homebrew/bin/ollama"),
+            Path("/usr/local/bin/ollama"),
+            *directory.rglob("ollama"),
+        ):
             if path.is_file() and os.access(path, os.X_OK):
                 return path
 
@@ -143,15 +214,38 @@ class Runtime:
             archive = work / "ollama.tgz"
             payload = work / "payload"
             payload.mkdir()
-            self.run([
-                "/usr/bin/curl", "--fail", "--location", "--show-error", "--retry", "2", "--connect-timeout", "20",
-                "--proto", "=https", "--proto-redir", "=https", "--output", str(archive), OLLAMA_DOWNLOAD,
-            ], "Could not download Ollama. Check your internet connection and retry.")
+            self.run(
+                [
+                    "/usr/bin/curl",
+                    "--fail",
+                    "--location",
+                    "--show-error",
+                    "--retry",
+                    "2",
+                    "--connect-timeout",
+                    "20",
+                    "--proto",
+                    "=https",
+                    "--proto-redir",
+                    "=https",
+                    "--output",
+                    str(archive),
+                    OLLAMA_DOWNLOAD,
+                ],
+                "Could not download Ollama. Check your internet connection and retry.",
+            )
             with archive.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != OLLAMA_SHA256:
                     raise RuntimeError("The Ollama download did not match its release checksum.")
             self.run(["/usr/bin/tar", "-xzf", archive, "-C", payload], "Could not unpack Ollama.")
-            binary = next((path for path in payload.rglob("ollama") if path.is_file() and os.access(path, os.X_OK)), None)
+            binary = next(
+                (
+                    path
+                    for path in payload.rglob("ollama")
+                    if path.is_file() and os.access(path, os.X_OK)
+                ),
+                None,
+            )
             if binary is None:
                 raise RuntimeError("The Ollama release did not contain its executable.")
             relative = binary.relative_to(payload)
@@ -172,10 +266,24 @@ class Runtime:
     def start(self) -> None:
         self.install_python_dependencies()
         self.install_voice()
+        self.install_apple_bridge()
+        from server.dashboard_auth import enroll, read_secret
+
+        data_dir = Path(self.env["JARVIS_DATA_DIR"])
+        secret = read_secret(data_dir)
+        if secret is None:
+            self.status("Creating your local dashboard sign-in")
+            key = enroll(data_dir)
+        else:
+            key = base64.b32encode(secret).decode("ascii")
+        write_file(self.session / "authenticator-key", key)
         ollama = self.ollama()
         port, ollama_port = choose_ports()
-        self.env.update(JARVIS_PORT=str(port), JARVIS_OLLAMA_PORT=str(ollama_port),
-                        OLLAMA_HOST=f"127.0.0.1:{ollama_port}")
+        self.env.update(
+            JARVIS_PORT=str(port),
+            JARVIS_OLLAMA_PORT=str(ollama_port),
+            OLLAMA_HOST=f"127.0.0.1:{ollama_port}",
+        )
         # Ollama normally stores downloaded models in ~/.ollama/models. Reuse that cache.
         self.env.pop("OLLAMA_MODELS", None)
         self.status("Starting private Ollama")
@@ -185,7 +293,16 @@ class Runtime:
         models = local_json(ollama_port, "/api/tags").get("models", [])
         if not any(model.get("name") == MODEL for model in models):
             self.status("Downloading qwen3:8b. The first download is about 5.2 GB.")
-            self.run([ollama, "pull", MODEL], "Could not download qwen3:8b. Choose Set Up & Start to retry.")
+            self.run(
+                [ollama, "pull", MODEL],
+                "Could not download qwen3:8b. Choose Set Up & Start to retry.",
+            )
+        if not any(model.get("name") == EMBED_MODEL for model in models):
+            self.status("Downloading the local memory search model")
+            self.run(
+                [ollama, "pull", EMBED_MODEL],
+                "Could not download the local memory model. Retry setup.",
+            )
 
         self.status("Starting Jarvis")
         with (self.session / "server.log").open("wb") as log:
@@ -204,8 +321,12 @@ class Runtime:
         args = [str(self.python), "-m"]
         if operation == "listen":
             args.append("clients.voice")
+        elif operation == "open":
+            os.execve("/usr/bin/open", ["/usr/bin/open", f"http://127.0.0.1:{port}"], self.env)
         elif operation == "test":
-            args.extend(("clients.terminal", "--intent", "fast", "Say hello in a single short sentence."))
+            args.extend(
+                ("clients.terminal", "--intent", "fast", "Say hello in a single short sentence.")
+            )
         else:
             raise ValueError("Unknown setup operation.")
         os.chdir(self.source)

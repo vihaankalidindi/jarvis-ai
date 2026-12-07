@@ -5,10 +5,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f3f4ed",
-  "theme_color": "#f3f4ed",
+  "background_color": "#07121f",
+  "theme_color": "#07121f",
   "icons": [
-    { "src": "/icons/jarvis-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
-    { "src": "/icons/jarvis-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+    { "src": "/icons/jarvis-ai-1254.png", "type": "image/png", "sizes": "1254x1254", "purpose": "any" }
   ]
 }

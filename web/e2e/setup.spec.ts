@@ -21,7 +21,7 @@ test("voice starts as the chat mode and setup guides private services", async ({
   await page.goto("http://127.0.0.1:18772/");
   await page.getByLabel("Authenticator code").fill(authenticatorCode());
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "What can I help you with?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Good to see you. What are we working on?" })).toBeVisible();
   const mode = page.getByRole("group", { name: "Conversation mode" });
   await expect(mode.getByRole("button", { name: "Voice" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Voice assistant")).toContainText("Wake word: “Jarvis”");

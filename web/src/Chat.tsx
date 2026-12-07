@@ -146,8 +146,9 @@ export function Chat({ visible, history, approvals, onProposal, onDecision, voic
       <div className="chat-feed" role="log" aria-label="Chat messages">
         {messages.every((message) => !message.content) && (
           <div className="chat-empty">
-            <div className="chat-glyph" aria-hidden="true"><Sparkles size={29} strokeWidth={1.7} /></div>
-            <h2>What can I help you with?</h2>
+            <div className="chat-glyph" aria-hidden="true"><img src="/icons/jarvis-ai-1254.png" alt="" /></div>
+            <div className="chat-eyebrow">LOCAL INTELLIGENCE · READY TO ASSIST</div>
+            <h2>Good to see you. What are we working on?</h2>
             <div className="suggestions" aria-label="Suggested requests">
               {prompts.map(({ label, text, icon: Icon }) => (
                 <button type="button" key={label} onClick={() => submit(text)}>

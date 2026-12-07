@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>local.jarvis.setup</string>
     <key>CFBundleExecutable</key><string>JarvisSetup</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.0</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>0.2.1</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>

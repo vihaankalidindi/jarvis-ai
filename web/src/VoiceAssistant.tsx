@@ -69,7 +69,7 @@ export function VoiceAssistant({ available, onProposal, onTurn }: {
   const [status, setStatus] = useState("Voice is ready when listening is on.");
   const [transcript, setTranscript] = useState("");
   const [reply, setReply] = useState("");
-  const [voice, setVoice] = useState("lessac");
+  const [voice, setVoice] = useState("jarvis");
   const session = useRef<Session | null>(null);
 
   function stop(message = "Listening is off.") {
@@ -156,10 +156,10 @@ export function VoiceAssistant({ available, onProposal, onTurn }: {
         {listening ? "Stop listening" : "Start listening"}
       </button>
       <label>Voice <select value={voice} disabled={listening} onChange={(event) => setVoice(event.target.value)}>
-        <option value="lessac">Lessac</option><option value="amy">Amy, if installed</option>
+        <option value="jarvis">Jarvis · British</option><option value="lessac">Lessac</option><option value="amy">Amy, if installed</option>
       </select></label>
     </div>
-    <p role="status">{!available ? "Install local Whisper and Piper on the server to enable voice." : !supported ? "Use a secure browser with microphone and AudioWorklet support." : status}</p>
+    <p role="status">{!available ? "Install local Whisper and Kokoro on the server to enable voice." : !supported ? "Use a secure browser with microphone and AudioWorklet support." : status}</p>
     {transcript && <p><strong>You:</strong> {transcript}</p>}
     {reply && <p><Volume2 size={15} aria-label="Jarvis" /> {reply}</p>}
   </div>;

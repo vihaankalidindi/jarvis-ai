@@ -16,6 +16,7 @@ import { Organize } from "./Organize";
 import { Sources } from "./Sources";
 import { SetupGuide } from "./SetupGuide";
 import "./styles.css";
+import "./console.css";
 
 const routes = [
   { key: "today", label: "Today", icon: CalendarDays },
@@ -33,7 +34,7 @@ const routes = [
 type View = typeof routes[number]["key"];
 
 function Brand() {
-  return <span className="brand"><img src="/icons/jarvis-192.png" alt="" width={35} height={35} /> Jarvis</span>;
+  return <span className="brand"><img src="/icons/jarvis-ai-1254.png" alt="" width={35} height={35} /> Jarvis</span>;
 }
 
 function SignIn({ offline, loading, onSignIn, retry }: {
@@ -294,7 +295,7 @@ function Workspace({ initial, exit }: { initial: DashboardState; exit: () => voi
       <main className="workspace-main">
         <header className="toolbar">
           <div className="mobile-brand"><Brand /></div>
-          <h1>{heading}</h1>
+          <div className="toolbar-title"><span className="eyebrow">JARVIS / PRIVATE INTELLIGENCE</span><h1>{heading}</h1></div>
           <div className="toolbar-actions">
             <span className="connection" role="status"><i className={connected ? "connected" : ""} aria-hidden="true" />
               {connected ? "Connected" : "Reconnecting"}</span>

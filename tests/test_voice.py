@@ -1,9 +1,16 @@
 import asyncio
+import io
 import json
 import struct
 import unittest
+import wave
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from server.voice import FRAME_BYTES, FRAME_SAMPLES, VoiceTurn, run_voice
+import numpy as np
+
+from server.voice import FRAME_BYTES, FRAME_SAMPLES, LocalSpeech, VoiceTurn, run_voice
 
 SPOKEN = struct.pack(f"<{FRAME_SAMPLES}h", *([1500] * FRAME_SAMPLES))
 QUIET = bytes(FRAME_BYTES)
@@ -50,6 +57,31 @@ class FakeVoiceSocket:
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_local_british_voice_creates_playable_wav(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "kokoro-v1.0.int8.onnx").touch()
+            (directory / "voices-v1.0.bin").touch()
+            speech = LocalSpeech(directory)
+
+            class FakeKokoro:
+                def create(self, text, *, voice, speed, lang):
+                    self_outer.assertEqual(
+                        (text, voice, speed, lang), ("Good evening.", "bm_george", 0.94, "en-gb")
+                    )
+                    return np.array([0.0, 0.5, -0.5], dtype=np.float32), 24000
+
+            self_outer = self
+            speech._kokoro = FakeKokoro()
+            with patch("server.voice.disable_onnx_telemetry"):
+                data = await speech.synthesize("Good evening.")
+            with wave.open(io.BytesIO(data)) as audio:
+                self.assertEqual(
+                    (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()),
+                    (1, 2, 24000),
+                )
+                self.assertEqual(audio.getnframes(), 3)
+
     async def test_relay_push_to_talk_sends_partial_and_final_transcripts(self):
         speech = FakeSpeech("What time is it?")
         socket = FakeVoiceSocket(["start", *([SPOKEN] * 26), "stop"])
@@ -60,7 +92,10 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
             yield json.dumps({"type": "done", "model": "test"})
 
         await run_voice(socket, speech, answer)
-        self.assertEqual([event["type"] for event in socket.events[:4]], ["listening", "wake", "partial", "transcript"])
+        self.assertEqual(
+            [event["type"] for event in socket.events[:4]],
+            ["listening", "wake", "partial", "transcript"],
+        )
         self.assertEqual(speech.spoken, ["Hello."])
 
     async def test_bare_wake_word_and_question(self):
@@ -94,6 +129,18 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
 
         await run_voice(socket, speech, answer)
         self.assertEqual(speech.spoken, ["First sentence.", "Second sentence."])
-        self.assertEqual([event["type"] for event in socket.events], [
-            "listening", "wake", "transcript", "speaking", "delta", "audio", "delta", "audio", "done", "listening",
-        ])
+        self.assertEqual(
+            [event["type"] for event in socket.events],
+            [
+                "listening",
+                "wake",
+                "transcript",
+                "speaking",
+                "delta",
+                "audio",
+                "delta",
+                "audio",
+                "done",
+                "listening",
+            ],
+        )

@@ -198,3 +198,10 @@ Run `uv run --no-sync python -m scripts.demo_organize` from the locked environme
 ### Phase 9 handoff
 
 Use [full Mac setup](FINAL_SETUP.md) for the source build, voice mode, and restore test. Run the [device checklist](device-checks.md) for live Mac, iPhone, Watch, EventKit, and backup destination checks. The phase roadmap is complete after these alpha checks; later work should use a new reviewed plan.
+
+## Alpha 0.2.1 review — bundled interface and voice
+
+- The Apple silicon package now carries the built private dashboard, its assets, and the approved blue AI logo. Setup provisions local speech, vector memory dependencies, a memory search model, Keychain authenticator enrollment, and an optional EventKit helper when Apple Command Line Tools are present. The setup app opens the dashboard and lets the owner approve one read-only knowledge folder.
+- Jarvis uses the local Kokoro British male voice by default, with Piper alternatives. It is a cinematic-inspired original profile, not a clone of the movie actor. The two Kokoro assets are checksum pinned and loaded only from local files at runtime.
+- The agent can read, create, edit, and change the status of local plan actions. Every mutation creates a single-use approval with the proposed inputs shown before execution. Existing approvals remain in force for calendar, reminders, messages, apps, and home actions.
+- Verification: 141 Python tests passed, 2 skipped; eight browser scenarios passed; Ruff, mypy, and the locked dependency check passed. The dashboard production build passed, the Kokoro model synthesized a playable 24 kHz WAV, and the unsigned package built with 150 payload files including the compiled interface and logo. Live macOS installation, microphone quality, permissions, iPhone, and Watch checks remain for the owner's devices.

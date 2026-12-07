@@ -429,7 +429,7 @@ def create_app(
             raise HTTPException(404, str(exc)) from exc
 
     @app.websocket("/v1/voice")
-    async def voice(socket: WebSocket, intent: Intent = "auto", voice_name: str = "lessac") -> None:
+    async def voice(socket: WebSocket, intent: Intent = "auto", voice_name: str = "jarvis") -> None:
         if speech is None:
             await socket.close(code=1013)
             return
@@ -453,7 +453,7 @@ def create_app(
 
         @app.websocket(f"{PREFIX}/voice")
         async def dashboard_voice(
-            socket: WebSocket, intent: Intent = "auto", voice_name: str = "lessac"
+            socket: WebSocket, intent: Intent = "auto", voice_name: str = "jarvis"
         ) -> None:
             if speech is None:
                 await socket.close(code=1013)
@@ -486,9 +486,9 @@ def create_app(
                 pass
             voice_assets = speech is not None
             if isinstance(speech, LocalSpeech):
-                voice_assets = (speech.directory / "whisper" / "model.bin").is_file() and (
-                    speech.directory / "voice.onnx"
-                ).is_file()
+                voice_assets = all((speech.directory / name).is_file() for name in (
+                    "whisper/model.bin", "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"
+                ))
             return {
                 "model_server": model_server,
                 "fast_model": fast_model,

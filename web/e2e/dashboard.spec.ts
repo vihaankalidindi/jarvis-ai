@@ -8,7 +8,7 @@ test("private dashboard signs in, captures, approves Muse tasks, and opens offli
   await expect(page.getByRole("heading", { name: "Sign in to Jarvis" })).toBeVisible();
   await page.getByRole("textbox", { name: "Authenticator code" }).fill(authenticatorCode());
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "What can I help you with?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Good to see you. What are we working on?" })).toBeVisible();
   await page.getByRole("group", { name: "Conversation mode" }).getByRole("button", { name: "Text" }).click();
   await page.screenshot({ path: testInfo.outputPath("desktop.png") });
 

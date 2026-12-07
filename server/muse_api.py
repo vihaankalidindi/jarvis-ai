@@ -191,7 +191,7 @@ def install_muse(
 
     @router.get("/ingest/openapi.json", include_in_schema=False)
     def openapi(_grant: Auth) -> dict:
-        spec = get_openapi(title="Jarvis Muse Bridge", version="0.2.0", routes=router.routes)
+        spec = get_openapi(title="Jarvis Muse Bridge", version="0.2.1", routes=router.routes)
         envelope = Envelope.model_json_schema(ref_template="#/components/schemas/{model}")
         definitions = envelope.pop("$defs", {})
         spec.setdefault("components", {}).setdefault("schemas", {}).update(
